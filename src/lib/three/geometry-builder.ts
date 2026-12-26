@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getScannedPbrMaps } from "@/lib/three/pbr-loader";
 import { THEME_PALETTES, type ProceduralTextureSet } from "@/lib/three/textures";
 import type { Opening, PlanGeometry, RoomType, WallSegment } from "@/types/geometry";
 import type { InteriorTheme } from "@/types/project";
@@ -8,6 +9,7 @@ export interface BuiltArchitecture {
   wallsGroup: THREE.Group;
   floorsGroup: THREE.Group;
   ceilingGroup: THREE.Group;
+  wallCapsGroup: THREE.Group;
   surroundingsGroup: THREE.Group;
   emissiveMaterials: THREE.MeshStandardMaterial[];
   glassMaterials: THREE.MeshPhysicalMaterial[];
@@ -22,18 +24,21 @@ function makeRoomFloorMaterial(
   const palette = THEME_PALETTES[theme];
   switch (roomType) {
     case "MASTER_BED":
-    case "BEDROOM":
+    case "BEDROOM": {
+      const pbr = getScannedPbrMaps("herringbone_parquet", 0.55, 0.55);
       return new THREE.MeshStandardMaterial({
-        map: textures.wood,
-        bumpMap: textures.woodBump,
-        bumpScale: 0.012,
-        roughness: 0.42,
-        metalness: 0.05,
+        map: pbr.map,
+        normalMap: pbr.normalMap,
+        normalScale: new THREE.Vector2(0.7, 0.7),
+        roughnessMap: pbr.roughnessMap,
+        roughness: 0.62,
+        metalness: 0.04,
       });
+    }
     case "BATHROOM":
       return new THREE.MeshStandardMaterial({
         map: textures.bathTile,
-        roughness: 0.52,
+        roughness: 0.44,
         metalness: 0.06,
       });
     case "BALCONY":
@@ -44,25 +49,29 @@ function makeRoomFloorMaterial(
         roughness: 0.68,
         metalness: 0.03,
       });
-    case "KITCHEN":
+    case "KITCHEN": {
+      const pbr = getScannedPbrMaps("marble_01", 0.45, 0.45);
       return new THREE.MeshStandardMaterial({
-        map: textures.marble,
-        roughnessMap: textures.marbleRoughness,
-        bumpMap: textures.marbleBump,
-        bumpScale: 0.008,
+        map: pbr.map,
+        normalMap: pbr.normalMap,
+        normalScale: new THREE.Vector2(0.35, 0.35),
+        roughnessMap: pbr.roughnessMap,
         color: new THREE.Color(palette.cabinetColor),
-        roughness: 0.45,
-        metalness: 0.06,
+        roughness: 0.48,
+        metalness: 0.05,
       });
-    default:
+    }
+    default: {
+      const pbr = getScannedPbrMaps("marble_01", 0.42, 0.42);
       return new THREE.MeshStandardMaterial({
-        map: textures.marble,
-        roughnessMap: textures.marbleRoughness,
-        bumpMap: textures.marbleBump,
-        bumpScale: 0.008,
-        roughness: 0.35,
-        metalness: 0.1,
+        map: pbr.map,
+        normalMap: pbr.normalMap,
+        normalScale: new THREE.Vector2(0.4, 0.4),
+        roughnessMap: pbr.roughnessMap,
+        roughness: 0.36,
+        metalness: 0.08,
       });
+    }
   }
 }
 
@@ -81,6 +90,8 @@ export function buildArchitectureGroup(
   floorsGroup.name = "floors_group";
   const ceilingGroup = new THREE.Group();
   ceilingGroup.name = "ceiling_group";
+  const wallCapsGroup = new THREE.Group();
+  wallCapsGroup.name = "wall_caps_group";
   const surroundingsGroup = new THREE.Group();
   surroundingsGroup.name = "surroundings_group";
 
@@ -98,21 +109,24 @@ export function buildArchitectureGroup(
     return m;
   };
 
-  // Shared Architectural Materials
+  // Shared Architectural Materials (real scanned clay plaster normal/roughness!)
+  const plasterPbr = getScannedPbrMaps("clay_plaster", 0.55, 0.55);
   const extWallMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: palette.exteriorWallColor,
-      bumpMap: textures.plasterBump,
-      bumpScale: 0.012,
-      roughness: 0.86,
+      normalMap: plasterPbr.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: plasterPbr.roughnessMap,
+      roughness: 0.88,
       metalness: 0.02,
     })
   );
   const intWallMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: palette.wallColor,
-      bumpMap: textures.plasterBump,
-      bumpScale: 0.007,
+      normalMap: plasterPbr.normalMap,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughnessMap: plasterPbr.roughnessMap,
       roughness: 0.82,
       metalness: 0.01,
     })
@@ -190,6 +204,34 @@ export function buildArchitectureGroup(
       metalness: 0.02,
     })
   );
+  // Crisp architectural studio cutaway wall-cap material (visible in Dollhouse mode)
+  const wallCapMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: "#22262e",
+      roughness: 0.7,
+      metalness: 0.1,
+    })
+  );
+  // Baked-style soft crevice ambient occlusion gradient strip (wall-floor & wall-ceiling)
+  const aoCanvas = document.createElement("canvas");
+  aoCanvas.width = 4;
+  aoCanvas.height = 128;
+  const aoCtx = aoCanvas.getContext("2d")!;
+  const aoGrad = aoCtx.createLinearGradient(0, 0, 0, 128);
+  aoGrad.addColorStop(0, "rgba(22, 18, 14, 0)");
+  aoGrad.addColorStop(0.55, "rgba(22, 18, 14, 0.08)");
+  aoGrad.addColorStop(1, "rgba(22, 18, 14, 0.28)");
+  aoCtx.fillStyle = aoGrad;
+  aoCtx.fillRect(0, 0, 4, 128);
+  const aoTex = new THREE.CanvasTexture(aoCanvas);
+  const aoStripMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      map: aoTex,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
 
   const coveGlowMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -259,20 +301,39 @@ export function buildArchitectureGroup(
     const t = new THREE.Group();
     t.position.set(tx, -0.36, tz);
     t.scale.setScalar(s);
-    const trunk = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.22, 2.2, 8)), trunkMat);
-    trunk.position.y = 1.1;
+    // Tapered sculptural main trunk + 3 natural secondary branches
+    const trunk = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.11, 0.22, 2.3, 12)),
+      trunkMat
+    );
+    trunk.position.y = 1.15;
     trunk.castShadow = true;
     t.add(trunk);
-    const puffs: Array<[number, number, number, number, THREE.Material]> = [
-      [0, 2.9, 0, 1.15, canopyMid],
-      [-0.75, 2.55, 0.35, 0.85, canopyDark],
-      [0.8, 2.65, -0.25, 0.9, canopyLight],
-      [0.1, 3.65, 0.15, 0.8, canopyLight],
-      [0.35, 2.3, 0.72, 0.75, canopyDark],
+    const branchSpecs: Array<[number, number, number, number, number, number]> = [
+      [0.32, 2.0, 0.14, 0.055, 0.95, -0.45],
+      [-0.28, 2.15, -0.18, 0.05, 0.85, 0.42],
+      [0.05, 2.25, 0.34, 0.045, 0.8, 0.35],
     ];
-    puffs.forEach(([px, py, pz, r, mat]) => {
-      const m = new THREE.Mesh(trackGeo(new THREE.IcosahedronGeometry(r, 1)), mat);
+    branchSpecs.forEach(([bx, by, bz, r, len, tilt]) => {
+      const br = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(r * 0.6, r, len, 8)), trunkMat);
+      br.position.set(bx, by, bz);
+      br.rotation.z = tilt;
+      br.rotation.x = tilt * 0.45;
+      t.add(br);
+    });
+    // Layered organic botanical canopy cards/clusters (smoother, less lollipop!)
+    const puffs: Array<[number, number, number, number, number, number, THREE.Material]> = [
+      [0, 3.15, 0, 1.35, 0.82, 1.25, canopyMid],
+      [-0.82, 2.68, 0.38, 1.0, 0.65, 0.92, canopyDark],
+      [0.86, 2.75, -0.22, 1.05, 0.68, 0.96, canopyLight],
+      [0.12, 3.68, 0.12, 0.95, 0.62, 0.9, canopyLight],
+      [0.38, 2.48, 0.78, 0.9, 0.56, 0.82, canopyDark],
+      [-0.36, 3.35, -0.65, 0.88, 0.6, 0.85, canopyDark],
+    ];
+    puffs.forEach(([px, py, pz, sx, sy, sz, mat]) => {
+      const m = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.82, 14, 10)), mat);
       m.position.set(px, py, pz);
+      m.scale.set(sx, sy, sz);
       m.castShadow = true;
       t.add(m);
     });
@@ -445,7 +506,19 @@ export function buildArchitectureGroup(
     crownMesh.position.set(length / 2, plan.ceilingHeightM - 0.03, 0);
     wallContainer.add(crownMesh);
 
-    // Baseboard skirting segments
+    // Architectural studio cutaway wall cap (only shown in Dollhouse mode)
+    const capWrap = new THREE.Group();
+    capWrap.position.set(wall.start[0], plan.ceilingHeightM + 0.008, wall.start[1]);
+    capWrap.rotation.y = -Math.atan2(dz, dx);
+    const capMesh = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(length + 0.02, 0.022, wall.thicknessM + 0.015)),
+      wallCapMat
+    );
+    capMesh.position.set(length / 2, 0, 0);
+    capWrap.add(capMesh);
+    wallCapsGroup.add(capWrap);
+
+    // Baseboard skirting + baked-style ambient occlusion gradient strip along wall bottom
     const skirtHeight = 0.095;
     const skirtDepth = wall.thicknessM + 0.022;
     const floorBlockers = safeOps
@@ -455,13 +528,25 @@ export function buildArchitectureGroup(
     let cursor = 0;
     const addSkirt = (from: number, to: number) => {
       if (to - from < 0.15) return;
+      const segW = to - from;
+      const segCx = (from + to) / 2;
       const sMesh = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(to - from, skirtHeight, skirtDepth)),
+        trackGeo(new THREE.BoxGeometry(segW, skirtHeight, skirtDepth)),
         woodFrameMat
       );
-      sMesh.position.set((from + to) / 2, skirtHeight / 2, 0);
+      sMesh.position.set(segCx, skirtHeight / 2, 0);
       sMesh.receiveShadow = true;
       wallContainer.add(sMesh);
+
+      // Soft contact AO gradient strips on both wall faces (floor junction darkening)
+      const aoH = 0.28;
+      const aoGeo = trackGeo(new THREE.PlaneGeometry(segW, aoH));
+      const aoFront = new THREE.Mesh(aoGeo, aoStripMat);
+      aoFront.position.set(segCx, skirtHeight + aoH / 2 - 0.01, wall.thicknessM / 2 + 0.004);
+      const aoBack = new THREE.Mesh(aoGeo, aoStripMat);
+      aoBack.position.set(segCx, skirtHeight + aoH / 2 - 0.01, -wall.thicknessM / 2 - 0.004);
+      aoBack.rotation.y = Math.PI;
+      wallContainer.add(aoFront, aoBack);
     };
     for (const blk of floorBlockers) {
       addSkirt(cursor, blk.offsetM);
@@ -562,8 +647,8 @@ export function buildArchitectureGroup(
         rp.position.set(op.offsetM + op.widthM - paneW / 2 - fw, wcy, -0.025);
         wallContainer.add(lp, rp);
 
-        // Floor-to-ceiling sheer linen drapes on interior face!
-        const drapeZ = -inwardSign * (t / 2 + 0.14);
+        // Floor-to-ceiling sheer linen drapes on interior face (+inwardSign points INTO room!)
+        const drapeZ = inwardSign * (t / 2 + 0.13);
         addPleatedCurtain(wallContainer, op.offsetM + 0.06, plan.ceilingHeightM - 0.08, 1, drapeZ);
         addPleatedCurtain(wallContainer, op.offsetM + op.widthM - 0.06, plan.ceilingHeightM - 0.08, -1, drapeZ);
       } else if (op.type === "window") {
@@ -627,9 +712,9 @@ export function buildArchitectureGroup(
           sill.position.set(wcx, op.sillM - 0.015, 0);
           wallContainer.add(sill);
 
-          // Floor-length linen curtains flanking wide bedroom & living windows!
+          // Floor-length linen curtains flanking wide bedroom & living windows (inside room!)
           if (op.widthM >= 1.35) {
-            const drapeZ = -inwardSign * (t / 2 + 0.13);
+            const drapeZ = inwardSign * (t / 2 + 0.12);
             addPleatedCurtain(wallContainer, op.offsetM + 0.03, plan.ceilingHeightM - 0.12, 1, drapeZ);
             addPleatedCurtain(wallContainer, op.offsetM + op.widthM - 0.03, plan.ceilingHeightM - 0.12, -1, drapeZ);
           }
@@ -732,17 +817,19 @@ export function buildArchitectureGroup(
     }
   }
 
-  root.add(surroundingsGroup, floorsGroup, wallsGroup, ceilingGroup);
+  root.add(surroundingsGroup, floorsGroup, wallsGroup, wallCapsGroup, ceilingGroup);
 
   return {
     root,
     wallsGroup,
     floorsGroup,
     ceilingGroup,
+    wallCapsGroup,
     surroundingsGroup,
     emissiveMaterials,
     glassMaterials,
     dispose: () => {
+      aoTex.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },

@@ -207,8 +207,8 @@ export function CameraController({
     finalYawTargetRef.current = null;
 
     if (mode === "dollhouse") {
-      desiredCamPos.current.set(cx + maxSpan * 0.62, maxSpan * 0.88, cz + maxSpan * 0.92);
-      desiredLookAt.current.set(cx, 0.45, cz);
+      desiredCamPos.current.set(cx + maxSpan * 0.44, maxSpan * 1.18, cz + maxSpan * 0.64);
+      desiredLookAt.current.set(cx, 0.35, cz);
       isTransitioning.current = true;
     } else if (mode === "walkthrough") {
       const startRoom =

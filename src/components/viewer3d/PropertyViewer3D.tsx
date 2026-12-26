@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type * as THREE from "three";
 import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import {
@@ -32,6 +33,7 @@ import { LightingRig } from "@/components/viewer3d/LightingRig";
 import { MiniMap, type CameraPose2D } from "@/components/viewer3d/MiniMap";
 import { buildFurnitureGroup } from "@/lib/three/furniture-factory";
 import { buildArchitectureGroup } from "@/lib/three/geometry-builder";
+import { mountModelSlots } from "@/lib/three/model-library";
 import { buildAutoTourPath } from "@/lib/three/pathfinder";
 import { createProceduralTextures } from "@/lib/three/textures";
 import {
@@ -130,6 +132,13 @@ function ApartmentScene({
     () => buildAutoTourPath(plan, furniture.obstacles),
     [plan, furniture.obstacles]
   );
+  const gltfLayerRef = useRef<THREE.Group | null>(null);
+
+  useEffect(() => {
+    const layer = gltfLayerRef.current;
+    if (!layer) return;
+    return mountModelSlots(layer, furniture.modelSlots);
+  }, [furniture]);
 
   useEffect(() => {
     return () => {
@@ -139,9 +148,10 @@ function ApartmentScene({
     };
   }, [architecture, furniture, textures]);
 
-  // Hide ceiling in Dollhouse so full layout shines; show ceiling & fans in Walkthrough/Auto-Tour
+  // Hide ceiling in Dollhouse so full layout shines; show dark studio cutaway wall caps in Dollhouse!
   useEffect(() => {
     architecture.ceilingGroup.visible = mode !== "dollhouse";
+    architecture.wallCapsGroup.visible = mode === "dollhouse";
     for (const fan of furniture.fanRotors) {
       fan.visible = mode !== "dollhouse";
     }
@@ -181,6 +191,7 @@ function ApartmentScene({
 
       <primitive object={architecture.root} onClick={handleSceneClick} />
       <primitive object={furniture.group} />
+      <group ref={gltfLayerRef} name="polyhaven_gltf_layer" />
 
       {mode === "dollhouse" &&
         plan.rooms.map((room) => (

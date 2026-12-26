@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { getWallMidpoint } from "@/lib/three/geometry-builder";
+import type { ModelSlot } from "@/lib/three/model-library";
 import { THEME_PALETTES, type ProceduralTextureSet } from "@/lib/three/textures";
 import type { Opening, PlanGeometry, RoomZone, WallSegment } from "@/types/geometry";
 import type { InteriorTheme } from "@/types/project";
@@ -28,6 +29,7 @@ export interface BuiltFurniture {
   lampEmissiveMaterials: THREE.MeshStandardMaterial[];
   lampAnchors: LampLightAnchor[];
   fanRotors: THREE.Object3D[];
+  modelSlots: ModelSlot[];
   dispose: () => void;
 }
 
@@ -89,6 +91,7 @@ export function buildFurnitureGroup(
   const obstacles: ObstacleBox[] = [];
   const lampAnchors: LampLightAnchor[] = [];
   const fanRotors: THREE.Object3D[] = [];
+  const modelSlots: ModelSlot[] = [];
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
   const lampEmissiveMaterials: THREE.MeshStandardMaterial[] = [];
@@ -346,17 +349,13 @@ export function buildFurnitureGroup(
     vase.position.y = 0.11;
     vase.castShadow = true;
     g.add(vase);
-    // Decorative olive/eucalyptus stems
-    for (let i = 0; i < 3; i++) {
-      const stem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.005, 0.007, 0.34, 6)), woodMat);
-      stem.position.set((i - 1) * 0.03, 0.28, (i % 2) * 0.02);
-      stem.rotation.z = (i - 1) * 0.24;
-      const bud = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.042, 8, 8)), leafMidMat);
-      bud.position.set((i - 1) * 0.065, 0.42, (i % 2) * 0.03);
-      bud.scale.set(1.2, 0.7, 0.9);
-      g.add(stem, bud);
-    }
     parent.add(g);
+    modelSlots.push({
+      key: "brass_vase_01",
+      position: [x, y, z],
+      fitHeight: 0.26,
+      fallbackObject: g,
+    });
   };
 
   const addCoffeeBooks = (parent: THREE.Object3D, x: number, y: number, z: number) => {
@@ -413,6 +412,13 @@ export function buildFurnitureGroup(
     p.add(topCrown);
 
     parent.add(p);
+    modelSlots.push({
+      key: "potted_plant_02",
+      position: [x, 0, z],
+      rotationY: (x * 1.7 + z * 2.3) % (Math.PI * 2),
+      fitHeight: 1.05 * scale,
+      fallbackObject: p,
+    });
   };
 
   const addCeilingFan = (parent: THREE.Object3D, x: number, z: number, ceilingH: number) => {
@@ -516,12 +522,14 @@ export function buildFurnitureGroup(
       // Patterned woven area rug
       addBox(roomGroup, 2.7 * scale, 0.016, 2.2 * scale, westX + 1.15 * scale, 0.009, centerZ + 0.08, rugMat, false);
 
-      // Plush rounded L-shaped sectional sofa with legs & segmented cushions
+      // Plush rounded L-shaped sectional sofa (swapped live with real CC0 Poly Haven sofa_03!)
       const sofaX = westX;
       const sofaD = 2.48 * scale;
       const sofaW = 0.88 * scale;
+      const sofaFallback = new THREE.Group();
+      roomGroup.add(sofaFallback);
       // Timber plinth base + 4 tapered legs
-      addRoundedBox(roomGroup, sofaW, 0.11, sofaD, sofaX, 0.14, centerZ, woodMat, 0.02);
+      addRoundedBox(sofaFallback, sofaW, 0.11, sofaD, sofaX, 0.14, centerZ, woodMat, 0.02);
       const legOffsets: Array<[number, number]> = [
         [-sofaW * 0.38, -sofaD * 0.44],
         [sofaW * 0.38, -sofaD * 0.44],
@@ -531,32 +539,51 @@ export function buildFurnitureGroup(
       legOffsets.forEach(([lx, lz]) => {
         const leg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.022, 0.015, 0.12, 8)), brassMat);
         leg.position.set(sofaX + lx, 0.06, centerZ + lz);
-        roomGroup.add(leg);
+        sofaFallback.add(leg);
       });
       // Segmented plush seat cushions (3 segments!)
       const segD = (sofaD - 0.16) / 3;
       for (let i = 0; i < 3; i++) {
         const sz = centerZ - sofaD / 2 + 0.08 + segD * (i + 0.5);
-        addRoundedBox(roomGroup, sofaW - 0.06, 0.21, segD - 0.02, sofaX + 0.02, 0.3, sz, sofaMat, 0.05);
-        addRoundedBox(roomGroup, 0.2, 0.42, segD - 0.03, sofaX - sofaW / 2 + 0.14, 0.57, sz, sofaMat, 0.055);
+        addRoundedBox(sofaFallback, sofaW - 0.06, 0.21, segD - 0.02, sofaX + 0.02, 0.3, sz, sofaMat, 0.05);
+        addRoundedBox(sofaFallback, 0.2, 0.42, segD - 0.03, sofaX - sofaW / 2 + 0.14, 0.57, sz, sofaMat, 0.055);
       }
       // Rounded armrests
-      addRoundedBox(roomGroup, sofaW, 0.42, 0.14, sofaX, 0.41, centerZ + sofaD / 2 + 0.02, sofaMat, 0.05);
+      addRoundedBox(sofaFallback, sofaW, 0.42, 0.14, sofaX, 0.41, centerZ + sofaD / 2 + 0.02, sofaMat, 0.05);
       // Chaise lounge return
-      addRoundedBox(roomGroup, 1.38 * scale, 0.2, 0.78 * scale, sofaX + 0.6 * scale, 0.29, centerZ - sofaD / 2 + 0.39 * scale, sofaMat, 0.055);
-      addRoundedBox(roomGroup, 1.38 * scale, 0.1, 0.78 * scale, sofaX + 0.6 * scale, 0.14, centerZ - sofaD / 2 + 0.39 * scale, woodMat, 0.02);
+      addRoundedBox(sofaFallback, 1.38 * scale, 0.2, 0.78 * scale, sofaX + 0.6 * scale, 0.29, centerZ - sofaD / 2 + 0.39 * scale, sofaMat, 0.055);
+      addRoundedBox(sofaFallback, 1.38 * scale, 0.1, 0.78 * scale, sofaX + 0.6 * scale, 0.14, centerZ - sofaD / 2 + 0.39 * scale, woodMat, 0.02);
       // Accent throw cushions
-      addRoundedBox(roomGroup, 0.14, 0.34, 0.38, sofaX - 0.16, 0.56, centerZ - sofaD * 0.34, cushionMat, 0.055).rotation.y = 0.2;
-      addRoundedBox(roomGroup, 0.14, 0.32, 0.36, sofaX - 0.14, 0.55, centerZ - 0.05, cushionAltMat, 0.055).rotation.y = -0.15;
-      addRoundedBox(roomGroup, 0.14, 0.34, 0.38, sofaX - 0.16, 0.56, centerZ + sofaD * 0.32, cushionMat, 0.055).rotation.y = -0.22;
+      addRoundedBox(sofaFallback, 0.14, 0.34, 0.38, sofaX - 0.16, 0.56, centerZ - sofaD * 0.34, cushionMat, 0.055).rotation.y = 0.2;
+      addRoundedBox(sofaFallback, 0.14, 0.32, 0.36, sofaX - 0.14, 0.55, centerZ - 0.05, cushionAltMat, 0.055).rotation.y = -0.15;
+      addRoundedBox(sofaFallback, 0.14, 0.34, 0.38, sofaX - 0.16, 0.56, centerZ + sofaD * 0.32, cushionMat, 0.055).rotation.y = -0.22;
+      modelSlots.push({
+        key: "sofa_03",
+        position: [sofaX + 0.08, 0, centerZ],
+        rotationY: Math.PI / 2,
+        fitWidth: sofaD * 0.96,
+        fallbackObject: sofaFallback,
+      });
       pushObstacle(room.id, "sofa_main", sofaX, centerZ, sofaW + 0.1, sofaD + 0.1);
+
+      // Designer accent armchair angled near sofa for a lived-in architectural living layout
+      if (b.w >= 4.4) {
+        modelSlots.push({
+          key: "modern_arm_chair_01",
+          position: [sofaX + 1.15 * scale, 0, centerZ - 1.12 * scale],
+          rotationY: Math.PI * 0.22,
+          fitHeight: 0.82 * scale,
+        });
+      }
 
       // Framed modern Indian gallery art behind sofa on West wall
       addFramedArt(roomGroup, 1.25 * scale, 0.85 * scale, b.minX + 0.1, 1.65, centerZ, Math.PI / 2, artAMat);
 
-      // Sculptural round/oval marble & brass coffee table with books & vase
+      // Sculptural coffee table (swapped live with Poly Haven modern_coffee_table_01!)
       const ctX = sofaX + 1.18 * scale;
       const ctZ = centerZ + 0.22 * scale;
+      const ctFallback = new THREE.Group();
+      roomGroup.add(ctFallback);
       const ctTop = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.48 * scale, 0.48 * scale, 0.042, 32)), marbleTopMat);
       ctTop.position.set(ctX, 0.39, ctZ);
       ctTop.castShadow = true;
@@ -567,19 +594,34 @@ export function buildFurnitureGroup(
       const ctPed = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18 * scale, 0.24 * scale, 0.36, 20)), flutedMat);
       ctPed.position.set(ctX, 0.18, ctZ);
       ctPed.castShadow = true;
-      roomGroup.add(ctTop, ctRim, ctPed);
-      addVaseDecor(roomGroup, ctX - 0.14, 0.41, ctZ - 0.06);
-      addCoffeeBooks(roomGroup, ctX + 0.14, 0.41, ctZ + 0.1);
+      ctFallback.add(ctTop, ctRim, ctPed);
+      modelSlots.push({
+        key: "modern_coffee_table_01",
+        position: [ctX, 0, ctZ],
+        rotationY: 0,
+        fitWidth: 1.05 * scale,
+        fallbackObject: ctFallback,
+      });
+      addVaseDecor(roomGroup, ctX - 0.14, 0.44, ctZ - 0.06);
+      addCoffeeBooks(roomGroup, ctX + 0.14, 0.44, ctZ + 0.1);
       pushObstacle(room.id, "coffee_table", ctX, ctZ, 0.96 * scale, 0.96 * scale);
 
-      // Fluted Walnut TV Feature Wall + Soundbar + Floating Console + 4K TV
+      // Fluted Walnut TV Feature Wall + Soundbar + Designer Cabinet + 4K TV
       const tvX = b.maxX - 0.34;
       const tvZ = b.minZ + Math.min(1.48, b.d * 0.38);
       if (!isTooCloseToDoor(tvX, tvZ, doorMidpoints, 0.52)) {
         addBox(roomGroup, 0.06, 2.35, 2.05 * scale, b.maxX - 0.11, 1.32, tvZ, flutedMat);
-        addRoundedBox(roomGroup, 0.42, 0.36, 1.95 * scale, tvX, 0.38, tvZ, woodMat, 0.025);
-        // Brass drawer pulls on console
-        addBox(roomGroup, 0.02, 0.02, 1.2 * scale, tvX - 0.22, 0.4, tvZ, brassMat);
+        const tvConsoleFallback = new THREE.Group();
+        roomGroup.add(tvConsoleFallback);
+        addRoundedBox(tvConsoleFallback, 0.42, 0.36, 1.95 * scale, tvX, 0.38, tvZ, woodMat, 0.025);
+        addBox(tvConsoleFallback, 0.02, 0.02, 1.2 * scale, tvX - 0.22, 0.4, tvZ, brassMat);
+        modelSlots.push({
+          key: "modern_wooden_cabinet",
+          position: [tvX, 0, tvZ],
+          rotationY: -Math.PI / 2,
+          fitWidth: 1.85 * scale,
+          fallbackObject: tvConsoleFallback,
+        });
         // TV bezel & cinematic glowing display
         addBox(roomGroup, 0.055, 0.98, 1.72 * scale, b.maxX - 0.17, 1.34, tvZ, metalMat);
         const screen = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.62 * scale, 0.9)), screenMat);
@@ -612,28 +654,46 @@ export function buildFurnitureGroup(
           });
           addVaseDecor(roomGroup, dtX, 0.78, dtZ);
 
-          // 4 sculptural dining chairs
+          // 4 real sculpted dining chairs (Poly Haven dining_chair_02!)
           for (const side of [-1, 1]) {
             for (const col of [-0.38, 0.38]) {
-              addRoundedBox(roomGroup, 0.42, 0.07, 0.42, dtX + col, 0.46, dtZ + side * 0.48, cushionAltMat, 0.03);
-              addRoundedBox(roomGroup, 0.4, 0.36, 0.065, dtX + col, 0.69, dtZ + side * 0.67, sofaMat, 0.028);
+              const chairFb = new THREE.Group();
+              roomGroup.add(chairFb);
+              addRoundedBox(chairFb, 0.42, 0.07, 0.42, dtX + col, 0.46, dtZ + side * 0.48, cushionAltMat, 0.03);
+              addRoundedBox(chairFb, 0.4, 0.36, 0.065, dtX + col, 0.69, dtZ + side * 0.67, sofaMat, 0.028);
               [-0.15, 0.15].forEach((lx) => {
                 [-0.15, 0.15].forEach((lz) => {
                   const leg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.015, 0.012, 0.45, 8)), brassMat);
                   leg.position.set(dtX + col + lx, 0.225, dtZ + side * 0.48 + lz);
-                  roomGroup.add(leg);
+                  chairFb.add(leg);
                 });
+              });
+              modelSlots.push({
+                key: "dining_chair_02",
+                position: [dtX + col, 0, dtZ + side * 0.52],
+                rotationY: side === -1 ? 0 : Math.PI,
+                fitHeight: 0.84,
+                fallbackObject: chairFb,
               });
             }
           }
-          // Pendant brass chandelier over dining table
+          // Real sculpted pendant ceiling lamp hanging over dining table!
+          const lampFb = new THREE.Group();
+          roomGroup.add(lampFb);
           const cord = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.008, 0.008, 0.95, 6)), metalMat);
           cord.position.set(dtX, plan.ceilingHeightM - 0.48, dtZ);
           const dome = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.34, 0.14, 24)), brassMat);
           dome.position.set(dtX, plan.ceilingHeightM - 0.98, dtZ);
           const glow = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.11, 14, 10)), lampShadeMat);
           glow.position.set(dtX, plan.ceilingHeightM - 1.04, dtZ);
-          roomGroup.add(cord, dome, glow);
+          lampFb.add(cord, dome, glow);
+          modelSlots.push({
+            key: "modern_ceiling_lamp_01",
+            position: [dtX, plan.ceilingHeightM - 0.02, dtZ],
+            fitHeight: 1.05,
+            hangFromTop: true,
+            fallbackObject: lampFb,
+          });
 
           pushObstacle(room.id, "dining_set", dtX, dtZ, 1.56, 1.2);
         }
@@ -797,9 +857,14 @@ export function buildFurnitureGroup(
         const basin = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.13, 0.12, 20)), ceramicMat);
         basin.position.set(vx, 0.9, vz);
         roomGroup.add(basin);
-        // Backlit LED mirror
-        addBox(roomGroup, 0.035, 0.82, 0.72, b.maxX - 0.14, 1.52, vz, lampShadeMat, false);
-        addBox(roomGroup, 0.04, 0.74, 0.64, b.maxX - 0.15, 1.52, vz, mirrorMat, false);
+        // Sculpted backlit circular halo LED mirror!
+        const halo = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.41, 0.41, 0.028, 36)), lampShadeMat);
+        halo.rotation.z = Math.PI / 2;
+        halo.position.set(b.maxX - 0.135, 1.52, vz);
+        const mirrorDisk = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.36, 0.36, 0.036, 36)), mirrorMat);
+        mirrorDisk.rotation.z = Math.PI / 2;
+        mirrorDisk.position.set(b.maxX - 0.145, 1.52, vz);
+        roomGroup.add(halo, mirrorDisk);
       }
       // Rain shower column + glass partition
       addBox(roomGroup, Math.min(0.88, b.w * 0.46), 2.08, 0.028, b.maxX - 0.52, 1.04, b.maxZ - 0.92, glassMat, false);
@@ -819,15 +884,24 @@ export function buildFurnitureGroup(
       const rightX = b.cx + Math.min(1.05, b.w * 0.22);
       const cz = b.minZ + Math.min(0.68, b.d * 0.46);
       for (const xPos of [leftX, rightX]) {
-        addRoundedBox(roomGroup, 0.62, 0.09, 0.58, xPos, 0.36, cz, woodLightMat, 0.02);
-        addRoundedBox(roomGroup, 0.56, 0.1, 0.52, xPos, 0.44, cz, linenMat, 0.04);
-        addRoundedBox(roomGroup, 0.56, 0.38, 0.1, xPos, 0.64, cz - 0.23, cushionMat, 0.045);
+        const chairFb = new THREE.Group();
+        roomGroup.add(chairFb);
+        addRoundedBox(chairFb, 0.62, 0.09, 0.58, xPos, 0.36, cz, woodLightMat, 0.02);
+        addRoundedBox(chairFb, 0.56, 0.1, 0.52, xPos, 0.44, cz, linenMat, 0.04);
+        addRoundedBox(chairFb, 0.56, 0.38, 0.1, xPos, 0.64, cz - 0.23, cushionMat, 0.045);
         [-0.26, 0.26].forEach((lx) => {
           [-0.24, 0.24].forEach((lz) => {
             const leg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.022, 0.016, 0.36, 8)), woodMat);
             leg.position.set(xPos + lx, 0.18, cz + lz);
-            roomGroup.add(leg);
+            chairFb.add(leg);
           });
+        });
+        modelSlots.push({
+          key: "mid_century_lounge_chair",
+          position: [xPos, 0, cz],
+          rotationY: xPos < b.cx ? Math.PI * 0.18 : -Math.PI * 0.18,
+          fitHeight: 0.78,
+          fallbackObject: chairFb,
         });
       }
       const teaTop = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 24)), marbleTopMat);
@@ -835,7 +909,11 @@ export function buildFurnitureGroup(
       const teaLeg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.15, 0.46, 14)), brassMat);
       teaLeg.position.set(b.cx, 0.23, cz);
       roomGroup.add(teaTop, teaLeg);
-      addVaseDecor(roomGroup, b.cx, 0.5, cz);
+      modelSlots.push({
+        key: "brass_diya_lantern",
+        position: [b.cx, 0.5, cz],
+        fitHeight: 0.28,
+      });
       pushObstacle(room.id, "balcony_table", b.cx, cz, 0.62, 0.62);
 
       addPlant(roomGroup, b.minX + 0.44, b.minZ + 0.44, 0.92, false);
@@ -856,6 +934,11 @@ export function buildFurnitureGroup(
         0.025
       );
       addLamp(roomGroup, cx, 0.82, cz, false);
+      modelSlots.push({
+        key: "brass_diya_lantern",
+        position: [cx, 0.82, cz + (room.type === "POOJA" ? 0 : 0.24)],
+        fitHeight: 0.24,
+      });
       if (room.type === "ENTRY") {
         addPlant(roomGroup, b.maxX - 0.42, b.maxZ - 0.46, 0.78, true);
       }
@@ -868,6 +951,7 @@ export function buildFurnitureGroup(
     lampEmissiveMaterials,
     lampAnchors,
     fanRotors,
+    modelSlots,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

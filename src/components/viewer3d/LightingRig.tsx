@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useMemo, useRef } from "react";
+import React, { Suspense, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, Sky } from "@react-three/drei";
-import { Bloom, EffectComposer } from "@react-three/postprocessing";
+import { ContactShadows, Environment, Lightformer, Sky } from "@react-three/drei";
+import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import type { LampLightAnchor } from "@/lib/three/furniture-factory";
 
@@ -17,13 +18,13 @@ interface LightingRigProps {
   planDepth: number;
 }
 
-const DAY_BG = new THREE.Color("#dbeafe");
+const DAY_BG = new THREE.Color("#dbe8f5");
 const NIGHT_BG = new THREE.Color("#070c17");
-const DAY_SUN_COLOR = new THREE.Color("#fff5e0");
+const DAY_SUN_COLOR = new THREE.Color("#ffe7c2"); // Golden-hour warm architectural sunlight!
 const NIGHT_MOON_COLOR = new THREE.Color("#7aa2e3");
-const DAY_HEMI_SKY = new THREE.Color("#eef6ff");
+const DAY_HEMI_SKY = new THREE.Color("#eaf3ff");
 const NIGHT_HEMI_SKY = new THREE.Color("#1f2e4d");
-const DAY_HEMI_GROUND = new THREE.Color("#a89b8a");
+const DAY_HEMI_GROUND = new THREE.Color("#9e8b74");
 const NIGHT_HEMI_GROUND = new THREE.Color("#141820");
 
 export function LightingRig({
@@ -41,14 +42,12 @@ export function LightingRig({
   const pointRefs = useRef<Array<THREE.PointLight | null>>([]);
   const bloomRef = useRef<{ intensity: number } | null>(null);
 
-  const tmpColor = useMemo(() => new THREE.Color(), []);
-  const bgColor = useMemo(() => new THREE.Color("#dbeafe"), []);
+  const bgColor = useMemo(() => new THREE.Color("#dbe8f5"), []);
 
   const maxSpan = Math.max(planWidth, planDepth, 10);
   const cx = planWidth / 2;
   const cz = planDepth / 2;
 
-  // Limit active dynamic point lights to keep mobile/laptop GPUs silky smooth
   const activeAnchors = useMemo(() => lampAnchors.slice(0, 10), [lampAnchors]);
 
   useFrame((_, delta) => {
@@ -57,32 +56,29 @@ export function LightingRig({
     nightRef.current = THREE.MathUtils.lerp(nightRef.current, target, Math.min(1, dt * 3.2));
     const n = nightRef.current;
 
-    // Sky/background color & fog
     bgColor.copy(DAY_BG).lerp(NIGHT_BG, n);
     scene.background = bgColor;
     if (scene.fog instanceof THREE.Fog) {
       scene.fog.color.copy(bgColor);
     }
 
-    // Hemisphere ambient fill
     if (hemiRef.current) {
       hemiRef.current.color.copy(DAY_HEMI_SKY).lerp(NIGHT_HEMI_SKY, n);
       hemiRef.current.groundColor.copy(DAY_HEMI_GROUND).lerp(NIGHT_HEMI_GROUND, n);
-      hemiRef.current.intensity = THREE.MathUtils.lerp(0.85, 0.24, n);
+      hemiRef.current.intensity = THREE.MathUtils.lerp(0.72, 0.22, n);
     }
 
-    // Directional sun <-> moon
+    // Lower golden-hour angle pours warm diagonal sunbeams through real window cutouts!
     if (sunRef.current) {
       sunRef.current.color.copy(DAY_SUN_COLOR).lerp(NIGHT_MOON_COLOR, n);
-      sunRef.current.intensity = THREE.MathUtils.lerp(2.2, 0.35, n);
+      sunRef.current.intensity = THREE.MathUtils.lerp(2.75, 0.35, n);
       sunRef.current.position.set(
-        THREE.MathUtils.lerp(cx + maxSpan * 0.9, cx - maxSpan * 0.7, n),
-        THREE.MathUtils.lerp(maxSpan * 1.15, maxSpan * 0.85, n),
-        THREE.MathUtils.lerp(cz + maxSpan * 0.75, cz - maxSpan * 0.8, n)
+        THREE.MathUtils.lerp(cx + maxSpan * 1.1, cx - maxSpan * 0.7, n),
+        THREE.MathUtils.lerp(maxSpan * 0.72, maxSpan * 0.85, n),
+        THREE.MathUtils.lerp(cz + maxSpan * 0.92, cz - maxSpan * 0.8, n)
       );
     }
 
-    // Interior practical warm lamps & ceiling lights
     for (let i = 0; i < activeAnchors.length; i++) {
       const light = pointRefs.current[i];
       if (!light) continue;
@@ -90,80 +86,62 @@ export function LightingRig({
       light.intensity = THREE.MathUtils.lerp(anchor.intensityDay, anchor.intensityNight, n);
     }
 
-    // Emissive lampshades, cove strips, recessed spots
-    const emissiveVal = THREE.MathUtils.lerp(0.28, 2.4, n);
+    const emissiveVal = THREE.MathUtils.lerp(0.32, 2.5, n);
     for (const mat of emissiveMaterials) {
       mat.emissiveIntensity = emissiveVal;
     }
 
-    // Subtle bloom intensity rises gracefully at night
     if (bloomRef.current) {
-      bloomRef.current.intensity = THREE.MathUtils.lerp(0.08, 0.42, n);
+      bloomRef.current.intensity = THREE.MathUtils.lerp(0.12, 0.45, n);
     }
-
-    // Avoid unused warning
-    tmpColor.copy(bgColor);
   });
 
   const effectiveNight = nightOverride !== null ? nightOverride : isNight ? 1 : 0;
+  const hdriFile =
+    effectiveNight > 0.5 ? "/hdri/courtyard_night.hdr" : "/hdri/hotel_rooftop_balcony.hdr";
 
   return (
     <>
-      <fog attach="fog" args={[effectiveNight > 0.5 ? "#070c17" : "#dbeafe", 28, 85]} />
+      <fog attach="fog" args={[effectiveNight > 0.5 ? "#070c17" : "#dbe8f5", 26, 85]} />
 
       {effectiveNight < 0.7 && (
         <Sky
           distance={4500}
-          sunPosition={[cx + maxSpan * 0.9, maxSpan * 1.0, cz + maxSpan * 0.7]}
-          inclination={0.48}
-          azimuth={0.25}
-          turbidity={4.5}
-          rayleigh={0.85}
+          sunPosition={[cx + maxSpan * 1.1, maxSpan * 0.58, cz + maxSpan * 0.9]}
+          inclination={0.44}
+          azimuth={0.28}
+          turbidity={5.5}
+          rayleigh={0.95}
         />
       )}
 
-      <Environment
-        resolution={256}
-        frames={1}
-        environmentIntensity={THREE.MathUtils.lerp(0.65, 0.2, effectiveNight)}
+      {/* Real Poly Haven CC0 studio HDRIs for physical marble/brass/glass reflections */}
+      <Suspense
+        fallback={
+          <Environment resolution={128} frames={1} environmentIntensity={0.55}>
+            <Lightformer form="rect" intensity={2} position={[0, 10, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[18, 18, 1]} color="#fff7ea" />
+          </Environment>
+        }
       >
-        <Lightformer
-          form="rect"
-          intensity={2.2}
-          position={[0, 10, 0]}
-          rotation={[Math.PI / 2, 0, 0]}
-          scale={[18, 18, 1]}
-          color="#fff9ef"
+        <Environment
+          key={hdriFile}
+          files={hdriFile}
+          environmentIntensity={THREE.MathUtils.lerp(0.88, 0.28, effectiveNight)}
         />
-        <Lightformer
-          form="rect"
-          intensity={1.6}
-          position={[10, 4, 8]}
-          rotation={[0, -Math.PI / 2, 0]}
-          scale={[10, 5, 1]}
-          color="#dbeafe"
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.1}
-          position={[-10, 4, -8]}
-          rotation={[0, Math.PI / 2, 0]}
-          scale={[10, 5, 1]}
-          color="#fde68a"
-        />
-      </Environment>
+      </Suspense>
 
-      <hemisphereLight ref={hemiRef} args={["#eef6ff", "#a89b8a", 0.85]} />
+      <hemisphereLight ref={hemiRef} args={["#eaf3ff", "#9e8b74", 0.72]} />
 
       <directionalLight
         ref={sunRef}
-        position={[cx + maxSpan * 0.9, maxSpan * 1.15, cz + maxSpan * 0.75]}
-        intensity={2.2}
-        color="#fff5e0"
+        position={[cx + maxSpan * 1.1, maxSpan * 0.72, cz + maxSpan * 0.92]}
+        intensity={2.75}
+        color="#ffe7c2"
         castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.03}
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.00035}
+        shadow-normalBias={0.025}
+        shadow-radius={3}
         shadow-camera-left={-maxSpan}
         shadow-camera-right={maxSpan}
         shadow-camera-top={maxSpan}
@@ -172,10 +150,23 @@ export function LightingRig({
         shadow-camera-far={maxSpan * 4.5}
       />
 
+      {/* Cool sky bounce fill from opposite azimuth for rich warm-vs-cool contrast */}
       <directionalLight
-        position={[cx - maxSpan, maxSpan * 0.55, cz - maxSpan * 0.8]}
-        intensity={effectiveNight > 0.6 ? 0.12 : 0.45}
-        color="#c7d8ff"
+        position={[cx - maxSpan * 1.0, maxSpan * 0.52, cz - maxSpan * 0.8]}
+        intensity={effectiveNight > 0.6 ? 0.14 : 0.52}
+        color="#b8d0f5"
+      />
+
+      {/* Soft GI-style floor contact shadows planting every sofa, table, bed, and planter */}
+      <ContactShadows
+        position={[cx, 0.008, cz]}
+        opacity={effectiveNight > 0.5 ? 0.45 : 0.34}
+        scale={Math.max(planWidth, planDepth) + 2}
+        blur={2.1}
+        far={2.4}
+        resolution={256}
+        frames={1}
+        color="#1d1812"
       />
 
       {activeAnchors.map((anchor, idx) => (
@@ -192,13 +183,16 @@ export function LightingRig({
         />
       ))}
 
-      <EffectComposer multisampling={4}>
+      {/* Cinematic post-processing: subtle bloom + gentle lens vignette + ACES filmic tone mapping */}
+      <EffectComposer multisampling={0}>
         <Bloom
           ref={bloomRef as React.RefObject<never>}
           mipmapBlur
-          luminanceThreshold={0.95}
-          intensity={0.22}
+          luminanceThreshold={0.96}
+          intensity={0.18}
         />
+        <Vignette eskil={false} offset={0.28} darkness={0.28} />
+        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       </EffectComposer>
     </>
   );
