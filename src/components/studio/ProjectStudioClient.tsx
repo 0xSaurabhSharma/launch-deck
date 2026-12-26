@@ -9,11 +9,16 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Copy,
+  Download,
+  ExternalLink,
   FileSpreadsheet,
+  Globe,
+  Handshake,
   Layers,
   Loader2,
   MapPin,
   Megaphone,
+  RefreshCw,
   Save,
   Sparkles,
   Users,
@@ -50,8 +55,10 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
     initialBundle.project.project_data
   );
   const [unitTypes, setUnitTypes] = useState<UnitTypeRow[]>(initialBundle.unitTypes);
-  const [leads] = useState(initialBundle.leads);
+  const [leads, setLeads] = useState(initialBundle.leads);
+  const [channelPartners] = useState(initialBundle.channelPartners);
   const [assets, setAssets] = useState<AssetRow[]>(initialBundle.assets);
+  const [refreshingLeads, setRefreshingLeads] = useState(false);
 
   const [isReviewMode, setIsReviewMode] = useState(project.status !== "ready");
   const [reviewSubTab, setReviewSubTab] = useState<ReviewSubTab>("details");
@@ -182,7 +189,7 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
   const tabs: Array<{ id: StudioTab; label: string; icon: React.ElementType; badge?: string }> = [
     { id: "overview", label: "Overview & Intake", icon: ClipboardCheck },
     { id: "3d", label: "3D Studio", icon: Box },
-    { id: "collateral", label: "Collateral & CP Kit", icon: FileSpreadsheet, badge: "Phase 3" },
+    { id: "collateral", label: "Collateral & CP Kit", icon: FileSpreadsheet },
     { id: "social", label: "Social & Copy Bank", icon: Megaphone },
     { id: "leads", label: `Leads (${leads.length})`, icon: Users },
   ];
@@ -628,14 +635,160 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
             )}
           </div>
         ) : studioTab === "collateral" ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-            <FileSpreadsheet className="mx-auto h-10 w-10 text-emerald-700" />
-            <h2 className="mt-3 font-display text-2xl font-bold text-slate-900">
-              Microsite, PDF Collateral &amp; CP Kit Queued for Phase 3
-            </h2>
-            <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">
-              Will auto-compile <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">/p/{project.slug}</code>, Playwright A4 brochures &amp; price sheets, live EMI cost sheet PDFs, and broker white-label packs from this exact canonical record.
-            </p>
+          <div className="space-y-6">
+            {/* Live Public Links & PDF Downloads */}
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="rounded-2xl border border-border bg-white p-5 shadow-xs space-y-3">
+                <div className="flex items-center gap-2 text-emerald-700">
+                  <Globe className="h-5 w-5" />
+                  <h3 className="text-sm font-bold text-slate-900">Public Microsite</h3>
+                </div>
+                <p className="truncate rounded-lg bg-surface-muted px-2.5 py-1.5 font-mono text-xs text-slate-700">
+                  /p/{project.slug}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/p/${project.slug}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                  >
+                    Open Live <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(
+                        "microsite",
+                        `${window.location.origin}/p/${project.slug}`
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+                  >
+                    {copiedKey === "microsite" ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    Copy
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-white p-5 shadow-xs space-y-3">
+                <div className="flex items-center gap-2 text-amber-700">
+                  <FileSpreadsheet className="h-5 w-5" />
+                  <h3 className="text-sm font-bold text-slate-900">PDF Collateral (A4)</h3>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Rendered via Playwright Chromium directly from canonical JSON &amp; vector plans.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={`/api/pdf?projectId=${encodeURIComponent(project.id)}&type=brochure`}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                  >
+                    <Download className="h-3.5 w-3.5" /> E-Brochure
+                  </a>
+                  <a
+                    href={`/api/pdf?projectId=${encodeURIComponent(project.id)}&type=price-sheet`}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Price Sheet
+                  </a>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-white p-5 shadow-xs space-y-3">
+                <div className="flex items-center gap-2 text-indigo-700">
+                  <Handshake className="h-5 w-5" />
+                  <h3 className="text-sm font-bold text-slate-900">Broker Portal</h3>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Self-serve white-label link, broker PDF &amp; 5 co-branded WhatsApp Status PNGs.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/p/${project.slug}/partner`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-700"
+                  >
+                    Open Portal <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(
+                        "partner_portal",
+                        `${window.location.origin}/p/${project.slug}/partner`
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+                  >
+                    {copiedKey === "partner_portal" ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    Copy
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Registered Channel Partners Table */}
+            <div className="rounded-2xl border border-border bg-white shadow-xs overflow-hidden">
+              <div className="border-b border-border px-5 py-3.5">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800">
+                  Registered Channel Partners ({channelPartners.length})
+                </h3>
+              </div>
+              {channelPartners.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500">
+                  Share <span className="font-mono">/p/{project.slug}/partner</span> with brokers to generate white-labeled kits automatically.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-surface-muted text-slate-600">
+                      <tr>
+                        <th className="px-4 py-2.5">Agency</th>
+                        <th className="px-4 py-2.5">Broker</th>
+                        <th className="px-4 py-2.5">Phone</th>
+                        <th className="px-4 py-2.5">CP Code</th>
+                        <th className="px-4 py-2.5">Kit Links</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {channelPartners.map((cp) => (
+                        <tr key={cp.id}>
+                          <td className="px-4 py-2.5 font-semibold text-slate-900">
+                            {cp.agency_name}
+                          </td>
+                          <td className="px-4 py-2.5">{cp.broker_name}</td>
+                          <td className="px-4 py-2.5 font-mono">{cp.phone}</td>
+                          <td className="px-4 py-2.5 font-mono text-amber-700">{cp.cp_code}</td>
+                          <td className="px-4 py-2.5 flex gap-3">
+                            <Link
+                              href={`/p/${project.slug}?cp=${encodeURIComponent(cp.cp_code)}`}
+                              target="_blank"
+                              className="font-semibold text-emerald-700 hover:underline"
+                            >
+                              Microsite
+                            </Link>
+                            <a
+                              href={`/api/pdf?projectId=${encodeURIComponent(project.id)}&type=brochure&cp=${encodeURIComponent(cp.cp_code)}`}
+                              className="font-semibold text-amber-700 hover:underline"
+                            >
+                              Brochure PDF
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         ) : studioTab === "social" ? (
           <div className="space-y-6">
@@ -739,14 +892,31 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
           </div>
         ) : (
           <div className="rounded-2xl border border-border bg-white shadow-xs overflow-hidden">
-            <div className="border-b border-border px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">
-                Captured Leads
+                Captured Leads ({leads.length})
               </h2>
+              <button
+                type="button"
+                onClick={async () => {
+                  setRefreshingLeads(true);
+                  try {
+                    const res = await fetch(`/api/projects/${project.id}`);
+                    const json = (await res.json()) as ProjectDetailBundle;
+                    if (res.ok && json.leads) setLeads(json.leads);
+                  } finally {
+                    setRefreshingLeads(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5", refreshingLeads && "animate-spin")} />
+                Refresh
+              </button>
             </div>
             {leads.length === 0 ? (
               <div className="p-10 text-center text-sm text-slate-500">
-                No leads yet. Public microsite &amp; EMI cost sheet PDF gates will be wired in Phase 3.
+                No leads yet. Share <span className="font-mono">/p/{project.slug}</span> or test the gated EMI Cost Sheet PDF download.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -756,8 +926,10 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
                       <th className="px-4 py-2.5">Name</th>
                       <th className="px-4 py-2.5">Phone</th>
                       <th className="px-4 py-2.5">Unit</th>
+                      <th className="px-4 py-2.5">Budget</th>
                       <th className="px-4 py-2.5">CP Code</th>
                       <th className="px-4 py-2.5">Source</th>
+                      <th className="px-4 py-2.5">Webhook</th>
                       <th className="px-4 py-2.5">Date</th>
                     </tr>
                   </thead>
@@ -767,8 +939,23 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
                         <td className="px-4 py-2.5 font-semibold text-slate-900">{l.name}</td>
                         <td className="px-4 py-2.5 font-mono">{l.phone}</td>
                         <td className="px-4 py-2.5">{l.interested_unit || "—"}</td>
+                        <td className="px-4 py-2.5 font-semibold">
+                          {l.estimated_budget_lakhs ? formatLakhs(Number(l.estimated_budget_lakhs)) : "—"}
+                        </td>
                         <td className="px-4 py-2.5">{l.cp_code || "Direct"}</td>
                         <td className="px-4 py-2.5">{l.source}</td>
+                        <td className="px-4 py-2.5">
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
+                              l.webhook_dispatched
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-slate-100 text-slate-600"
+                            )}
+                          >
+                            {l.webhook_dispatched ? "Sent" : "DB Only"}
+                          </span>
+                        </td>
                         <td className="px-4 py-2.5 text-slate-500">
                           {formatRelativeDate(l.created_at)}
                         </td>

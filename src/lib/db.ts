@@ -310,3 +310,85 @@ export async function insertAsset(input: {
   if (error) throw new Error(`Failed to insert asset: ${error.message}`);
   return data as AssetRow;
 }
+
+export async function getChannelPartnerByCode(
+  projectId: string,
+  cpCode: string
+): Promise<ChannelPartnerRow | null> {
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("channel_partners")
+    .select("*")
+    .eq("project_id", projectId)
+    .eq("cp_code", cpCode)
+    .maybeSingle();
+
+  if (error) throw new Error(`Failed to load channel partner: ${error.message}`);
+  return (data as ChannelPartnerRow | null) ?? null;
+}
+
+export async function upsertChannelPartner(input: {
+  project_id: string;
+  cp_code: string;
+  broker_name: string;
+  agency_name: string;
+  phone: string;
+  logo_url?: string | null;
+}): Promise<ChannelPartnerRow> {
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("channel_partners")
+    .upsert(
+      {
+        project_id: input.project_id,
+        cp_code: input.cp_code,
+        broker_name: input.broker_name,
+        agency_name: input.agency_name,
+        phone: input.phone,
+        logo_url: input.logo_url ?? null,
+      },
+      { onConflict: "project_id,cp_code" }
+    )
+    .select("*")
+    .single();
+
+  if (error) throw new Error(`Failed to save channel partner: ${error.message}`);
+  return data as ChannelPartnerRow;
+}
+
+export async function insertLead(input: {
+  project_id: string;
+  cp_code?: string | null;
+  name: string;
+  phone: string;
+  email?: string | null;
+  interested_unit?: string | null;
+  estimated_budget_lakhs?: number | null;
+  source: import("@/types/project").LeadSource;
+  webhook_dispatched?: boolean;
+}): Promise<LeadRow> {
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("leads")
+    .insert({
+      project_id: input.project_id,
+      cp_code: input.cp_code ?? null,
+      name: input.name,
+      phone: input.phone,
+      email: input.email ?? null,
+      interested_unit: input.interested_unit ?? null,
+      estimated_budget_lakhs: input.estimated_budget_lakhs ?? null,
+      source: input.source,
+      webhook_dispatched: input.webhook_dispatched ?? false,
+    })
+    .select("*")
+    .single();
+
+  if (error) throw new Error(`Failed to insert lead: ${error.message}`);
+  return data as LeadRow;
+}
+
+export async function markLeadWebhookDispatched(leadId: string): Promise<void> {
+  const sb = getSupabaseAdmin();
+  await sb.from("leads").update({ webhook_dispatched: true }).eq("id", leadId);
+}
