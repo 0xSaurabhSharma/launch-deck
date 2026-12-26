@@ -148,6 +148,15 @@ export function ApprovalCard({
             />
           </div>
           <div>
+            <label className={labelClass("identity.propId")}>Property ID (Sheet)</label>
+            <input
+              value={projectData.identity.propId ?? ""}
+              onChange={(e) => updateIdentity("propId", e.target.value)}
+              className={inputClass("identity.propId")}
+              placeholder="AKL-101"
+            />
+          </div>
+          <div>
             <label className={labelClass("identity.possessionDate")}>Possession</label>
             <input
               value={projectData.identity.possessionDate}

@@ -26,6 +26,7 @@ export type LeadSource = "microsite_form" | "emi_pdf_gate" | "partner_link";
 export interface ProjectData {
   identity: {
     name: string;
+    propId?: string;
     builderName: string;
     tagline: string;
     description: string;

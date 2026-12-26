@@ -11,6 +11,7 @@ import {
   Phone,
   Video,
 } from "lucide-react";
+import { BookVisitForm } from "@/components/microsite/BookVisitForm";
 import { ConnectivityMap } from "@/components/microsite/ConnectivityMap";
 import { EmiCostCalculator } from "@/components/microsite/EmiCostCalculator";
 import { LeadCaptureModal } from "@/components/microsite/LeadCaptureModal";
@@ -157,6 +158,9 @@ export function MicrositeClient({
             </a>
             <a href="#location" className="transition hover:text-foreground">
               Location
+            </a>
+            <a href="#book-visit" className="transition hover:text-foreground">
+              Visit
             </a>
           </nav>
 
@@ -392,6 +396,7 @@ export function MicrositeClient({
           <EmiCostCalculator
             projectId={project.id}
             projectName={data.identity.name}
+            propId={data.identity.propId}
             unitTypes={unitTypes}
             pricingRules={data.pricingRules}
             cpCode={partner?.cp_code}
@@ -449,6 +454,50 @@ export function MicrositeClient({
                 </div>
               ))}
             </dl>
+          </div>
+        </section>
+
+        {/* Inline Book a Visit Section */}
+        <section
+          id="book-visit"
+          className="scroll-mt-20 grid gap-10 border-t border-border py-16 sm:py-20 lg:grid-cols-[1fr_1fr] lg:items-start"
+        >
+          <div className="space-y-4">
+            <h2 className="text-[28px] font-semibold tracking-[-0.02em] text-foreground">
+              Book a visit
+            </h2>
+            <p className="max-w-md text-[15px] leading-relaxed text-ink-secondary">
+              Leave your details and our AI advisor calls you right away to answer questions and schedule your site visit.
+            </p>
+            <div className="flex flex-wrap gap-6 pt-2 text-[13px]">
+              <a
+                href={`tel:${contactPhone}`}
+                className="font-medium tabular-nums text-foreground underline underline-offset-4"
+              >
+                {contactPhone}
+              </a>
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-[#0f6e56] underline underline-offset-4"
+              >
+                WhatsApp
+              </a>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-border bg-surface p-6">
+            <BookVisitForm
+              projectId={project.id}
+              projectName={data.identity.name}
+              propId={data.identity.propId}
+              unitTypes={unitTypes}
+              cpCode={partner?.cp_code}
+              source={partner ? "partner_link" : "microsite_form"}
+              submitLabel="Book a visit"
+              doneLabel="Done"
+            />
           </div>
         </section>
       </main>
@@ -509,6 +558,8 @@ export function MicrositeClient({
         onClose={() => setLeadModalOpen(false)}
         projectId={project.id}
         projectName={data.identity.name}
+        propId={data.identity.propId}
+        unitTypes={unitTypes}
         cpCode={partner?.cp_code}
         source={partner ? "partner_link" : "microsite_form"}
       />

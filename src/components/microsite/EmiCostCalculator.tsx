@@ -10,6 +10,7 @@ import type { ProjectData, UnitTypeRow } from "@/types/project";
 interface EmiCostCalculatorProps {
   projectId: string;
   projectName: string;
+  propId?: string;
   unitTypes: UnitTypeRow[];
   pricingRules: ProjectData["pricingRules"];
   cpCode?: string | null;
@@ -20,6 +21,7 @@ interface EmiCostCalculatorProps {
 export function EmiCostCalculator({
   projectId,
   projectName,
+  propId,
   unitTypes,
   pricingRules,
   cpCode,
@@ -202,6 +204,8 @@ export function EmiCostCalculator({
         onClose={() => setGateOpen(false)}
         projectId={projectId}
         projectName={projectName}
+        propId={propId}
+        unitTypes={unitTypes}
         cpCode={cpCode}
         source="emi_pdf_gate"
         interestedUnit={`${selectedUnit.label} (Floor ${floor})`}
