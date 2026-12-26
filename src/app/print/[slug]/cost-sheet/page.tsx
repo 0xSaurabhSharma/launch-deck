@@ -86,7 +86,7 @@ export default async function PrintCostSheetPage(props: {
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">
               Personalized Buyer Cost Sheet
             </p>
-            <h1 className="mt-1 font-display text-4xl font-bold">{data.identity.name}</h1>
+            <h1 className="mt-1 font-print text-4xl font-bold">{data.identity.name}</h1>
             <p className="text-xs text-slate-200">
               Prepared for: <strong>{sp.buyerName || "Valued Homebuyer"}</strong>
               {sp.buyerPhone ? ` (${sp.buyerPhone})` : ""}
@@ -101,11 +101,11 @@ export default async function PrintCostSheetPage(props: {
             <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white" style={{ backgroundColor: primary }}>
               {unit.bhk} · Floor {sheet.floor}
             </span>
-            <h2 className="font-display text-2xl font-bold">{unit.label}</h2>
+            <h2 className="font-print text-2xl font-bold">{unit.label}</h2>
             <p className="text-slate-600">{sheet.areaSqFt} sq.ft ({sheet.areaBasis} Area)</p>
             <div className="mt-3 rounded-xl bg-white border border-amber-300 p-3">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Estimated Monthly EMI</p>
-              <p className="font-display text-3xl font-bold" style={{ color: accent }}>
+              <p className="font-print text-3xl font-bold" style={{ color: accent }}>
                 {formatINR(sheet.monthlyEmi)}
               </p>
               <p className="text-[10px] text-slate-500">

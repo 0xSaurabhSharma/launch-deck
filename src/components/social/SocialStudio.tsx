@@ -6,11 +6,8 @@ import {
   Check,
   Copy,
   Download,
-  Film,
-  Image as ImageIcon,
   Loader2,
   Mic,
-  Sparkles,
   Trash2,
   Upload,
   Volume2,
@@ -29,8 +26,8 @@ import { cn, formatLakhs } from "@/lib/utils";
 
 const VOICE_OPTIONS = [
   { id: "aparna_hi_customer", label: "Aparna · Warm Female (Hindi/Hinglish/Marathi)" },
-  { id: "aparna_en_companion", label: "Aparna · Joyful Female (Indian English)" },
-  { id: "ishita_mr_conversational", label: "Ishita · Friendly Female (Conversational Marathi)" },
+  { id: "aparna_en_companion", label: "Aparna · Joyful Female (English)" },
+  { id: "ishita_mr_conversational", label: "Ishita · Female (Marathi)" },
   { id: "aparna_en_edtech", label: "Aparna · Clear Female (English)" },
 ];
 
@@ -92,13 +89,17 @@ export function SocialStudio({
   const [generatingAds, setGeneratingAds] = useState(false);
   const [generatingTts, setGeneratingTts] = useState(false);
   const [renderingReel, setRenderingReel] = useState(false);
-  const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err" | "info"; text: string } | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{
+    type: "ok" | "err" | "info";
+    text: string;
+  } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const bhkSummary =
     Array.from(new Set(unitTypes.map((u) => u.bhk))).join(" & ") || "Residences";
 
-  const activeVoiceMeta = voiceovers.find((v) => v.public_url === selectedAudioUrl)?.metadata as
+  const activeVoiceMeta = voiceovers.find((v) => v.public_url === selectedAudioUrl)
+    ?.metadata as
     | { modelUsed?: string; speakerUsed?: string; gender?: string }
     | undefined;
 
@@ -112,8 +113,8 @@ export function SocialStudio({
       reraNumber: data.identity.reraNumber || "",
       phone: data.identity.builderPhone || "",
       bhkSummary,
-      brandPrimaryHex: data.identity.brandPrimaryHex || "#0F172A",
-      brandAccentHex: data.identity.brandAccentHex || "#D97706",
+      brandPrimaryHex: data.identity.brandPrimaryHex || "#111315",
+      brandAccentHex: data.identity.brandAccentHex || "#A8622A",
       logoUrl: data.identity.logoUrl,
       backgroundVideoUrl: selectedBgVideo || undefined,
       galleryUrls:
@@ -147,7 +148,7 @@ export function SocialStudio({
   async function handleUploadGalleryPhotos(files: FileList | null) {
     if (!files || files.length === 0) return;
     setUploadingPhotos(true);
-    setStatusMsg({ type: "info", text: `Uploading ${files.length} property photo(s)...` });
+    setStatusMsg({ type: "info", text: `Uploading ${files.length} photo(s)...` });
     try {
       const fd = new FormData();
       Array.from(files).forEach((f) => fd.append("photos", f));
@@ -163,14 +164,11 @@ export function SocialStudio({
       if (!res.ok || !json.project) throw new Error(json.error || "Upload failed");
       onProjectUpdated?.(json.project);
       if (json.assets) onAssetsAdded(json.assets);
-      setStatusMsg({
-        type: "ok",
-        text: `Added ${files.length} property photo(s)! Your Reel, Ads, Microsite & Brochure PDF now use them immediately.`,
-      });
+      setStatusMsg({ type: "ok", text: `Added ${files.length} photo(s).` });
     } catch (err) {
       setStatusMsg({
         type: "err",
-        text: err instanceof Error ? err.message : "Failed to upload photos",
+        text: err instanceof Error ? err.message : "Upload failed.",
       });
     } finally {
       setUploadingPhotos(false);
@@ -191,42 +189,36 @@ export function SocialStudio({
       if (!res.ok || !json.project) throw new Error(json.error || "Remove failed");
       onProjectUpdated?.(json.project);
       if (json.removedAssetId) onAssetRemoved?.(json.removedAssetId);
-      setStatusMsg({ type: "ok", text: "Photo removed from Reel & Ads gallery." });
+      setStatusMsg({ type: "ok", text: "Photo removed." });
     } catch (err) {
       setStatusMsg({
         type: "err",
-        text: err instanceof Error ? err.message : "Could not remove photo",
+        text: err instanceof Error ? err.message : "Remove failed.",
       });
     }
   }
 
   async function handleGenerateAds() {
     if (selectedAspects.length === 0) {
-      setStatusMsg({ type: "err", text: "Select at least one aspect ratio." });
+      setStatusMsg({ type: "err", text: "Pick at least one aspect ratio." });
       return;
     }
     setGeneratingAds(true);
-    setStatusMsg({ type: "info", text: "Rendering static ads via Playwright Chromium..." });
+    setStatusMsg({ type: "info", text: "Rendering static ads..." });
     try {
       const res = await fetch("/api/social/ads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId: project.id,
-          aspects: selectedAspects,
-        }),
+        body: JSON.stringify({ projectId: project.id, aspects: selectedAspects }),
       });
       const json = (await res.json()) as { ads?: AssetRow[]; error?: string };
       if (!res.ok || !json.ads) throw new Error(json.error || "Ad generation failed.");
       onAssetsAdded(json.ads);
-      setStatusMsg({
-        type: "ok",
-        text: `Generated ${json.ads.length} crisp static ad PNGs across ${selectedAspects.join(", ")}.`,
-      });
+      setStatusMsg({ type: "ok", text: `Created ${json.ads.length} ads.` });
     } catch (err) {
       setStatusMsg({
         type: "err",
-        text: err instanceof Error ? err.message : "Failed to generate ads.",
+        text: err instanceof Error ? err.message : "Ad generation failed.",
       });
     } finally {
       setGeneratingAds(false);
@@ -235,10 +227,7 @@ export function SocialStudio({
 
   async function handleGenerateTts() {
     setGeneratingTts(true);
-    setStatusMsg({
-      type: "info",
-      text: `Generating female ${selectedLanguage} voiceover via Sarvam bulbul:v4-flash (${selectedVoicePreset})...`,
-    });
+    setStatusMsg({ type: "info", text: `Generating ${selectedLanguage} voiceover...` });
     try {
       const res = await fetch("/api/social/tts", {
         method: "POST",
@@ -252,22 +241,21 @@ export function SocialStudio({
       });
       const json = (await res.json()) as {
         asset?: AssetRow | null;
-        source?: string;
         note?: string;
         error?: string;
       };
-      if (!res.ok) throw new Error(json.error || "Voiceover generation failed.");
+      if (!res.ok) throw new Error(json.error || "Voice generation failed.");
       if (json.asset?.public_url) {
         onAssetsAdded([json.asset]);
         setSelectedAudioUrl(json.asset.public_url);
-        setStatusMsg({ type: "ok", text: json.note || "Female voiceover ready!" });
+        setStatusMsg({ type: "ok", text: json.note || "Voiceover ready." });
       } else {
-        setStatusMsg({ type: "info", text: json.note || "Fallback to silent Reel preview." });
+        setStatusMsg({ type: "info", text: json.note || "No audio generated." });
       }
     } catch (err) {
       setStatusMsg({
         type: "err",
-        text: err instanceof Error ? err.message : "Sarvam TTS error.",
+        text: err instanceof Error ? err.message : "Voice error.",
       });
     } finally {
       setGeneratingTts(false);
@@ -276,10 +264,7 @@ export function SocialStudio({
 
   async function handleRenderReelMp4() {
     setRenderingReel(true);
-    setStatusMsg({
-      type: "info",
-      text: "Bundling & rendering 1080×1920 H.264 MP4 via Remotion (takes ~30–60s)...",
-    });
+    setStatusMsg({ type: "info", text: "Rendering 1080×1920 MP4 (30–60s)..." });
     try {
       const res = await fetch("/api/social/reel", {
         method: "POST",
@@ -297,14 +282,11 @@ export function SocialStudio({
         throw new Error(json.error || "MP4 render failed.");
       }
       onAssetsAdded([json.asset]);
-      setStatusMsg({
-        type: "ok",
-        text: `Rendered ${json.asset.label}! Ready to download below.`,
-      });
+      setStatusMsg({ type: "ok", text: `Rendered ${json.asset.label}.` });
     } catch (err) {
       setStatusMsg({
         type: "err",
-        text: err instanceof Error ? err.message : "Failed to render MP4.",
+        text: err instanceof Error ? err.message : "MP4 render failed.",
       });
     } finally {
       setRenderingReel(false);
@@ -312,25 +294,25 @@ export function SocialStudio({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-14">
       {statusMsg && (
         <div
           className={cn(
-            "rounded-xl border px-4 py-3 text-sm font-medium",
+            "rounded-md border px-4 py-2.5 text-[13px]",
             statusMsg.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              ? "border-[#0f6e56]/25 bg-[#0f6e56]/8 text-[#0f6e56]"
               : statusMsg.type === "err"
-                ? "border-rose-200 bg-rose-50 text-rose-900"
-                : "border-amber-200 bg-amber-50 text-amber-900"
+                ? "border-rose-200 bg-rose-50 text-rose-800"
+                : "border-border bg-surface-muted text-foreground"
           )}
         >
           {statusMsg.text}
         </div>
       )}
 
-      {/* 1. REMOTION SHORT-FORM VERTICAL REEL STUDIO */}
-      <section className="grid gap-6 rounded-3xl border border-border bg-white p-6 shadow-xs lg:grid-cols-[360px_1fr]">
-        <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-[28px] border-4 border-slate-900 bg-slate-950 shadow-xl">
+      {/* 1. Vertical Reel */}
+      <section className="grid gap-10 lg:grid-cols-[310px_1fr] lg:items-start">
+        <div className="mx-auto w-full max-w-[300px] overflow-hidden rounded-lg bg-[#111315]">
           <Player
             component={PropertyReel as unknown as React.FC<Record<string, unknown>>}
             inputProps={reelProps as unknown as Record<string, unknown>}
@@ -344,258 +326,242 @@ export function SocialStudio({
           />
         </div>
 
-        <div className="flex flex-col justify-between space-y-5">
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Film className="h-5 w-5 text-amber-600" />
-                <h2 className="font-display text-2xl font-bold text-slate-900">
-                  Remotion Vertical Reel Studio (9:16)
-                </h2>
-              </div>
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
-                25s · 1080×1920 · 30fps
-              </span>
-            </div>
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-[22px] font-semibold tracking-tight text-foreground">
+              Vertical reel
+            </h2>
+            <span className="text-[12px] text-ink-muted tabular-nums">
+              1080×1920 · 25s
+            </span>
+          </div>
 
-            {/* Language + Voice Persona Switcher */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Narration Language
-                </label>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {(["hinglish", "marathi", "english"] as const).map((lang) => (
-                    <button
-                      key={lang}
-                      type="button"
-                      onClick={() => {
-                        setSelectedLanguage(lang);
-                        if (lang === "english") setSelectedVoicePreset("aparna_en_companion");
-                        else setSelectedVoicePreset("aparna_hi_customer");
-                        const match = voiceovers.find((v) => v.metadata?.language === lang);
-                        if (match?.public_url) setSelectedAudioUrl(match.public_url);
-                      }}
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-xs font-bold capitalize transition",
-                        selectedLanguage === lang
-                          ? "border-slate-900 bg-slate-900 text-white"
-                          : "border-slate-300 bg-white text-slate-700 hover:border-amber-500"
-                      )}
-                    >
-                      {lang}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Sarvam Female Voice (bulbul:v4-flash)
-                </label>
-                <select
-                  value={selectedVoicePreset}
-                  onChange={(e) => setSelectedVoicePreset(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
-                >
-                  {VOICE_OPTIONS.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Editable Script */}
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Voiceover Script &amp; Timed Captions
-              </label>
-              <textarea
-                rows={3}
-                value={scriptOverrides[selectedLanguage]}
-                onChange={(e) =>
-                  setScriptOverrides((prev) => ({
-                    ...prev,
-                    [selectedLanguage]: e.target.value,
-                  }))
-                }
-                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-surface-muted/40 p-3 text-xs leading-relaxed text-slate-800 focus:border-amber-600 focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            {/* Background Clip + Audio Track */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="text-[11px] font-semibold text-slate-600">
-                  Background Visual
-                </label>
-                <select
-                  value={selectedBgVideo}
-                  onChange={(e) => setSelectedBgVideo(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                >
-                  <option value="">Property Photo Showcase (Ken Burns)</option>
-                  {walkthroughVideos.map((v) => (
-                    <option key={v.id} value={v.public_url!}>
-                      {v.label || "3D Walkthrough Video"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-600">
-                  Sarvam TTS Audio Track
-                </label>
-                <select
-                  value={selectedAudioUrl}
-                  onChange={(e) => setSelectedAudioUrl(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                >
-                  <option value="">No Voiceover (Visual Only)</option>
-                  {voiceovers.map((vo) => {
-                    const meta = vo.metadata as { modelUsed?: string; speakerUsed?: string } | undefined;
-                    return (
-                      <option key={vo.id} value={vo.public_url!}>
-                        {vo.label} {meta?.speakerUsed ? `· ${meta.speakerUsed}` : ""}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-            </div>
-
-            {selectedAudioUrl && (
-              <div className="rounded-xl bg-surface-muted/70 px-3 py-2 space-y-1">
-                <div className="flex items-center justify-between text-[10.5px]">
-                  <span className="inline-flex items-center gap-1 font-bold text-emerald-800">
-                    <Volume2 className="h-3.5 w-3.5" />
-                    Active Audio: {activeVoiceMeta?.speakerUsed || "Saved WAV"}
-                  </span>
-                  {activeVoiceMeta?.modelUsed && (
-                    <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
-                      {activeVoiceMeta.modelUsed}
-                    </span>
-                  )}
-                </div>
-                <audio controls src={selectedAudioUrl} className="h-8 w-full" />
-              </div>
-            )}
-
-            {/* Inline Property Photo Manager for Reel & Ads */}
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-surface-muted/40 p-3 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-                    Property Photos Feeding Reel &amp; Ads ({data.media.galleryUrls.length})
-                  </p>
-                  <p className="text-[10.5px] text-slate-500">
-                    Upload your real site/interior photos or remove stock ones.
-                  </p>
-                </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800">
-                  {uploadingPhotos ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
-                  ) : (
-                    <Upload className="h-3.5 w-3.5 text-amber-400" />
-                  )}
-                  {uploadingPhotos ? "Uploading..." : "Add Property Photos"}
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/*"
-                    className="hidden"
-                    disabled={uploadingPhotos}
-                    onChange={(e) => {
-                      void handleUploadGalleryPhotos(e.target.files);
-                      e.target.value = "";
+              <p className="mb-2 text-[13px] font-medium text-ink-secondary">Language</p>
+              <div className="flex items-center gap-4 border-b border-border text-[13px]">
+                {(["hinglish", "marathi", "english"] as const).map((lang) => (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => {
+                      setSelectedLanguage(lang);
+                      if (lang === "english") setSelectedVoicePreset("aparna_en_companion");
+                      else setSelectedVoicePreset("aparna_hi_customer");
+                      const match = voiceovers.find((v) => v.metadata?.language === lang);
+                      if (match?.public_url) setSelectedAudioUrl(match.public_url);
                     }}
-                  />
-                </label>
+                    className={cn(
+                      "border-b-2 pb-2 font-medium capitalize transition",
+                      selectedLanguage === lang
+                        ? "border-foreground text-foreground"
+                        : "border-transparent text-ink-secondary hover:text-foreground"
+                    )}
+                  >
+                    {lang}
+                  </button>
+                ))}
               </div>
+            </div>
 
-              {data.media.galleryUrls.length === 0 ? (
-                <p className="text-[11px] text-amber-800">
-                  No photos uploaded yet — upload 3–6 property photos above so your Reel &amp; Ads look sharp!
-                </p>
-              ) : (
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {data.media.galleryUrls.map((url, idx) => (
-                    <div
-                      key={url}
-                      className="group relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-900"
-                    >
-                      <img
-                        src={url}
-                        alt={`Property ${idx + 1}`}
-                        className="h-full w-full object-cover"
-                      />
-                      {data.media.heroImageUrl === url && (
-                        <span className="absolute left-1 top-1 rounded bg-amber-500 px-1 py-0.5 text-[8px] font-bold text-slate-950">
-                          HERO
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => void handleRemovePhoto(url)}
-                        title="Remove photo"
-                        className="absolute right-1 top-1 rounded-full bg-slate-950/80 p-1 text-white opacity-0 transition group-hover:opacity-100 hover:bg-rose-600"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div>
+              <label className="text-[13px] font-medium text-ink-secondary">
+                Voice (bulbul:v4-flash)
+              </label>
+              <select
+                value={selectedVoicePreset}
+                onChange={(e) => setSelectedVoicePreset(e.target.value)}
+                className="mt-1.5 w-full rounded-md border border-border bg-surface px-3 py-2 text-[13px] text-foreground focus:border-foreground focus:outline-none"
+              >
+                {VOICE_OPTIONS.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-border">
+          <div>
+            <label className="text-[13px] font-medium text-ink-secondary">Script</label>
+            <textarea
+              rows={4}
+              value={scriptOverrides[selectedLanguage]}
+              onChange={(e) =>
+                setScriptOverrides((prev) => ({
+                  ...prev,
+                  [selectedLanguage]: e.target.value,
+                }))
+              }
+              className="mt-1.5 w-full rounded-md border border-border bg-surface p-3 text-[13px] leading-relaxed text-foreground focus:border-foreground focus:outline-none"
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="text-[13px] font-medium text-ink-secondary">
+                Background
+              </label>
+              <select
+                value={selectedBgVideo}
+                onChange={(e) => setSelectedBgVideo(e.target.value)}
+                className="mt-1.5 w-full rounded-md border border-border bg-surface px-3 py-2 text-[13px]"
+              >
+                <option value="">Property photos</option>
+                {walkthroughVideos.map((v) => (
+                  <option key={v.id} value={v.public_url!}>
+                    {v.label || "3D walkthrough"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[13px] font-medium text-ink-secondary">
+                Voice track
+              </label>
+              <select
+                value={selectedAudioUrl}
+                onChange={(e) => setSelectedAudioUrl(e.target.value)}
+                className="mt-1.5 w-full rounded-md border border-border bg-surface px-3 py-2 text-[13px]"
+              >
+                <option value="">Silent</option>
+                {voiceovers.map((vo) => {
+                  const meta = vo.metadata as
+                    | { speakerUsed?: string }
+                    | undefined;
+                  return (
+                    <option key={vo.id} value={vo.public_url!}>
+                      {vo.label}
+                      {meta?.speakerUsed ? ` · ${meta.speakerUsed}` : ""}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          </div>
+
+          {selectedAudioUrl && (
+            <div className="space-y-1.5 border-t border-border pt-3">
+              <div className="flex items-center justify-between text-[12px] text-ink-secondary">
+                <span className="inline-flex items-center gap-1.5">
+                  <Volume2 className="h-3.5 w-3.5" />
+                  {activeVoiceMeta?.speakerUsed || "Saved audio"}
+                </span>
+                {activeVoiceMeta?.modelUsed && (
+                  <span className="font-mono text-[11px] text-ink-muted">
+                    {activeVoiceMeta.modelUsed}
+                  </span>
+                )}
+              </div>
+              <audio controls src={selectedAudioUrl} className="h-8 w-full" />
+            </div>
+          )}
+
+          {/* Reel & Ad Photos */}
+          <div className="space-y-2.5 border-t border-border pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[13px] font-medium text-foreground">
+                Source photos ({data.media.galleryUrls.length})
+              </p>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-foreground underline underline-offset-4 transition hover:opacity-70">
+                {uploadingPhotos ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                {uploadingPhotos ? "Uploading..." : "Add photos"}
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingPhotos}
+                  onChange={(e) => {
+                    void handleUploadGalleryPhotos(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+
+            {data.media.galleryUrls.length === 0 ? (
+              <p className="text-[13px] text-ink-muted">
+                No photos yet. Add property photos for reels and ads.
+              </p>
+            ) : (
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {data.media.galleryUrls.map((url, idx) => (
+                  <div
+                    key={url}
+                    className="group relative h-16 w-24 shrink-0 overflow-hidden rounded bg-surface-muted"
+                  >
+                    <img
+                      src={url}
+                      alt={`Property ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleRemovePhoto(url)}
+                      aria-label="Remove photo"
+                      className="absolute right-1 top-1 rounded bg-[#111315]/80 p-1 text-white opacity-0 transition group-hover:opacity-100 hover:bg-rose-600"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
             <button
               type="button"
               disabled={generatingTts}
               onClick={handleGenerateTts}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-900 hover:border-amber-500 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-4 py-2 text-[13px] font-medium text-foreground transition hover:border-foreground/40 disabled:opacity-60"
             >
               {generatingTts ? (
-                <Loader2 className="h-4 w-4 animate-spin text-amber-600" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Mic className="h-4 w-4 text-amber-600" />
+                <Mic className="h-4 w-4" />
               )}
-              {generatingTts ? "Generating Voice..." : "Generate Aparna Voiceover"}
+              {generatingTts ? "Generating..." : "Generate voice"}
             </button>
-
             <button
               type="button"
               disabled={renderingReel}
               onClick={handleRenderReelMp4}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-md bg-foreground px-5 py-2 text-[13px] font-medium text-background transition hover:opacity-90 disabled:opacity-60"
             >
-              {renderingReel ? (
-                <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
-              ) : (
-                <Sparkles className="h-4 w-4 text-amber-400" />
-              )}
-              {renderingReel ? "Rendering MP4..." : "Render & Download Reel MP4"}
+              {renderingReel && <Loader2 className="h-4 w-4 animate-spin" />}
+              {renderingReel ? "Rendering..." : "Render MP4"}
             </button>
           </div>
         </div>
       </section>
 
-      {/* Rendered MP4 Reels Gallery */}
+      {/* Rendered Reels */}
       {renderedReels.length > 0 && (
-        <section className="rounded-2xl border border-border bg-white p-5 shadow-xs space-y-3">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800">
-            Rendered Reels (MP4)
+        <section className="space-y-4 border-t border-border pt-10">
+          <h3 className="text-[18px] font-semibold tracking-tight text-foreground">
+            Rendered reels
           </h3>
-          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
             {renderedReels.map((r) => (
-              <div key={r.id} className="overflow-hidden rounded-2xl border border-border bg-slate-950">
-                <video controls src={r.public_url!} className="mx-auto max-h-[340px] w-full object-contain" />
-                <div className="flex items-center justify-between bg-white px-3 py-2 text-xs">
-                  <span className="truncate font-semibold text-slate-800">{r.label}</span>
-                  <a href={r.public_url!} download className="font-bold text-amber-700 hover:underline">
+              <div key={r.id} className="space-y-2">
+                <video
+                  controls
+                  src={r.public_url!}
+                  className="mx-auto max-h-[340px] w-full rounded-md bg-[#111315] object-contain"
+                />
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="truncate font-medium text-foreground">{r.label}</span>
+                  <a
+                    href={r.public_url!}
+                    download
+                    className="text-accent underline underline-offset-4"
+                  >
                     MP4
                   </a>
                 </div>
@@ -605,21 +571,12 @@ export function SocialStudio({
         </section>
       )}
 
-      {/* 2. STATIC AD PACK */}
-      <section className="rounded-3xl border border-border bg-white p-6 shadow-xs space-y-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <ImageIcon className="h-5 w-5 text-emerald-700" />
-              <h2 className="font-display text-2xl font-bold text-slate-900">
-                Programmatic Static Ad Pack
-              </h2>
-            </div>
-            <p className="text-xs text-slate-500">
-              Uses the exact property photos above with crisp typography, pricing badges &amp; RERA footer.
-            </p>
-          </div>
-
+      {/* 2. Static Ads */}
+      <section className="space-y-5 border-t border-border pt-10">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h2 className="text-[22px] font-semibold tracking-tight text-foreground">
+            Static ads
+          </h2>
           <div className="flex flex-wrap items-center gap-2">
             {(["1:1", "4:5", "9:16"] as const).map((aspect) => {
               const active = selectedAspects.includes(aspect);
@@ -629,10 +586,10 @@ export function SocialStudio({
                   type="button"
                   onClick={() => toggleAspect(aspect)}
                   className={cn(
-                    "rounded-lg border px-2.5 py-1.5 text-xs font-bold",
+                    "rounded-md border px-2.5 py-1.5 text-[12px] font-medium tabular-nums transition",
                     active
-                      ? "border-emerald-700 bg-emerald-50 text-emerald-900"
-                      : "border-slate-300 bg-white text-slate-500"
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-surface text-ink-secondary"
                   )}
                 >
                   {aspect}
@@ -643,38 +600,42 @@ export function SocialStudio({
               type="button"
               disabled={generatingAds}
               onClick={handleGenerateAds}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-4 py-1.5 text-[13px] font-medium text-background transition hover:opacity-90 disabled:opacity-60"
             >
-              {generatingAds ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {generatingAds ? "Generating..." : "Generate Ad Pack"}
+              {generatingAds && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {generatingAds ? "Generating..." : "Generate ads"}
             </button>
             {staticAds.length > 0 && (
               <a
                 href={`/api/social/ads?projectId=${encodeURIComponent(project.id)}`}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 py-1.5 text-[13px] font-medium text-foreground"
               >
-                <Download className="h-3.5 w-3.5" /> Download ZIP ({staticAds.length})
+                <Download className="h-3.5 w-3.5" /> ZIP ({staticAds.length})
               </a>
             )}
           </div>
         </div>
 
         {staticAds.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-surface-muted/40 p-8 text-center text-xs text-slate-500">
-            Click <strong>Generate Ad Pack</strong> to render crisp 1:1, 4:5, and 9:16 creatives from your gallery photos &amp; copy bank.
+          <div className="rounded-md border border-dashed border-border py-10 text-center text-[13px] text-ink-secondary">
+            No ads rendered yet.
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {staticAds.map((ad) => (
-              <div key={ad.id} className="overflow-hidden rounded-2xl border border-border bg-surface-muted/40">
+              <div key={ad.id} className="space-y-2">
                 <img
                   src={ad.public_url!}
-                  alt={ad.label || "Static Ad"}
-                  className="max-h-[300px] w-full bg-slate-900 object-contain"
+                  alt={ad.label || "Static ad"}
+                  className="max-h-[300px] w-full rounded-md bg-[#111315] object-contain"
                 />
-                <div className="flex items-center justify-between px-3 py-2 text-[11px]">
-                  <span className="truncate font-semibold text-slate-800">{ad.label}</span>
-                  <a href={ad.public_url!} download className="font-bold text-amber-700 hover:underline">
+                <div className="flex items-center justify-between gap-2 text-[12px]">
+                  <span className="truncate text-ink-secondary">{ad.label}</span>
+                  <a
+                    href={ad.public_url!}
+                    download
+                    className="shrink-0 font-medium text-foreground underline underline-offset-4"
+                  >
                     PNG
                   </a>
                 </div>
@@ -684,44 +645,50 @@ export function SocialStudio({
         )}
       </section>
 
-      {/* 3. COPY BANK */}
-      <section className="space-y-4">
-        <div className="rounded-2xl border border-border bg-white p-5 shadow-xs">
+      {/* 3. Copy Bank */}
+      <section className="space-y-8 border-t border-border pt-10">
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800">
-              Canonical Short Pitch
+            <h3 className="text-[18px] font-semibold tracking-tight text-foreground">
+              Copy bank
             </h3>
             <button
               type="button"
               onClick={() => copyText("pitch", data.copyBank.shortPitch)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700"
+              className="inline-flex items-center gap-1.5 text-[13px] text-ink-secondary transition hover:text-foreground"
             >
-              {copiedKey === "pitch" ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-              Copy
+              {copiedKey === "pitch" ? (
+                <Check className="h-3.5 w-3.5 text-[#0f6e56]" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              Copy pitch
             </button>
           </div>
-          <p className="mt-2 rounded-xl bg-surface-muted/70 p-3 text-sm text-slate-800">
+          <p className="max-w-3xl text-[14px] leading-relaxed text-ink-secondary">
             {data.copyBank.shortPitch}
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-8 md:grid-cols-2">
           {data.copyBank.whatsappTemplates.map((tpl, idx) => (
-            <div key={idx} className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-2">
+            <div key={idx} className="space-y-2 border-t border-border pt-4">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  WhatsApp · {tpl.title}
-                </h4>
+                <h4 className="text-[14px] font-medium text-foreground">{tpl.title}</h4>
                 <button
                   type="button"
                   onClick={() => copyText(`wa_${idx}`, tpl.body)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 text-[12px] text-ink-secondary transition hover:text-foreground"
                 >
-                  {copiedKey === `wa_${idx}` ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                  {copiedKey === `wa_${idx}` ? (
+                    <Check className="h-3.5 w-3.5 text-[#0f6e56]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                   Copy
                 </button>
               </div>
-              <pre className="whitespace-pre-wrap rounded-xl bg-surface-muted/70 p-3 font-sans text-xs text-slate-700">
+              <pre className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-ink-secondary">
                 {tpl.body}
               </pre>
             </div>

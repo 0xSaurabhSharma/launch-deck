@@ -9,8 +9,6 @@ import {
   Loader2,
   MapPin,
   Mic,
-  Palette,
-  Sparkles,
   Square,
   Trash2,
   Upload,
@@ -22,60 +20,36 @@ import { cn } from "@/lib/utils";
 const THEME_OPTIONS: Array<{
   id: InteriorTheme;
   name: string;
-  desc: string;
   swatches: [string, string, string];
 }> = [
-  {
-    id: "modern_indian",
-    name: "Modern Indian",
-    desc: "Warm teak, ivory marble, brass accents",
-    swatches: ["#0F172A", "#8B5E3C", "#D97706"],
-  },
-  {
-    id: "luxury_marble",
-    name: "Luxury Marble",
-    desc: "Italian Statuario, champagne gold, charcoal",
-    swatches: ["#1E293B", "#E2E8F0", "#C8A45D"],
-  },
-  {
-    id: "warm_minimal",
-    name: "Warm Minimal",
-    desc: "Pale oak, linen beige, soft terracotta",
-    swatches: ["#292524", "#D6CFC4", "#B45309"],
-  },
+  { id: "modern_indian", name: "Modern Indian", swatches: ["#111315", "#8C5F3A", "#A8622A"] },
+  { id: "luxury_marble", name: "Luxury Marble", swatches: ["#2E323B", "#E4E9EE", "#C8A45D"] },
+  { id: "warm_minimal", name: "Warm Minimal", swatches: ["#3A3431", "#DED7CD", "#B67E4C"] },
 ];
 
 const MAX_RECORDING_SECONDS = 120;
 
 const PIPELINE_STEPS = [
-  "Uploading raw assets to secure storage...",
-  "Running Gemini 2.5 Flash multimodal extraction...",
-  "Reconstructing metric PlanGeometry & snapping walls...",
-  "Enriching nearby schools, transit & highways...",
+  "Uploading files...",
+  "Reading documents and voice note...",
+  "Digitizing floor plan walls and rooms...",
+  "Fetching nearby landmarks...",
 ];
 
-interface FileListRowProps {
-  files: File[];
-  onRemove: (idx: number) => void;
-}
-
-function FileChips({ files, onRemove }: FileListRowProps) {
+function FileChips({ files, onRemove }: { files: File[]; onRemove: (idx: number) => void }) {
   if (files.length === 0) return null;
   return (
     <div className="mt-2.5 flex flex-wrap gap-1.5">
       {files.map((file, idx) => (
         <span
           key={`${file.name}-${idx}`}
-          className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-xs"
+          className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-surface-muted px-2 py-1 text-xs text-foreground"
         >
-          <span className="truncate max-w-[160px]">{file.name}</span>
-          <span className="text-[10px] text-slate-400">
-            {(file.size / 1024 / 1024).toFixed(1)}MB
-          </span>
+          <span className="max-w-[160px] truncate">{file.name}</span>
           <button
             type="button"
             onClick={() => onRemove(idx)}
-            className="rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="text-ink-muted hover:text-foreground"
             aria-label={`Remove ${file.name}`}
           >
             <X className="h-3 w-3" />
@@ -96,7 +70,6 @@ export function DropZone() {
   const [extraText, setExtraText] = useState("");
   const [interiorTheme, setInteriorTheme] = useState<InteriorTheme>("modern_indian");
 
-  // Voice note state
   const [voiceFile, setVoiceFile] = useState<File | null>(null);
   const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -136,10 +109,9 @@ export function DropZone() {
   async function startRecording() {
     setError(null);
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setError("Microphone recording is unavailable in this browser. Upload an audio file instead.");
+      setError("Microphone unavailable. Upload an audio file instead.");
       return;
     }
-
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
@@ -149,7 +121,6 @@ export function DropZone() {
         : MediaRecorder.isTypeSupported("audio/mp4")
           ? "audio/mp4"
           : "";
-
       const recorder = preferredMime
         ? new MediaRecorder(stream, { mimeType: preferredMime })
         : new MediaRecorder(stream);
@@ -157,13 +128,11 @@ export function DropZone() {
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunksRef.current.push(ev.data);
       };
-
       recorder.onstop = () => {
         const mime = recorder.mimeType || "audio/webm";
         const ext = mime.includes("mp4") ? "m4a" : "webm";
         const blob = new Blob(chunksRef.current, { type: mime });
-        const recorded = new File([blob], `builder-voice-note.${ext}`, { type: mime });
-        replaceVoiceFile(recorded);
+        replaceVoiceFile(new File([blob], `voice-note.${ext}`, { type: mime }));
         stream.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
         if (timerRef.current) {
@@ -177,7 +146,6 @@ export function DropZone() {
       recorder.start();
       setRecordSeconds(0);
       setIsRecording(true);
-
       timerRef.current = setInterval(() => {
         setRecordSeconds((prev) => {
           if (prev + 1 >= MAX_RECORDING_SECONDS) {
@@ -188,9 +156,7 @@ export function DropZone() {
         });
       }, 1000);
     } catch (err) {
-      setError(
-        `Could not start microphone: ${err instanceof Error ? err.message : "Permission denied"}`
-      );
+      setError(err instanceof Error ? err.message : "Microphone permission denied.");
     }
   }
 
@@ -203,8 +169,7 @@ export function DropZone() {
   function handleSmartDrop(e: React.DragEvent) {
     e.preventDefault();
     setIsDragging(false);
-    const dropped = Array.from(e.dataTransfer.files);
-    for (const file of dropped) {
+    for (const file of Array.from(e.dataTransfer.files)) {
       const name = file.name.toLowerCase();
       if (file.type.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|opus)$/.test(name)) {
         replaceVoiceFile(file);
@@ -223,7 +188,6 @@ export function DropZone() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-
     const hasContent =
       brochures.length > 0 ||
       floorPlans.length > 0 ||
@@ -234,13 +198,12 @@ export function DropZone() {
       Boolean(extraText.trim());
 
     if (!hasContent) {
-      setError("Drop at least one file, record a voice note, or paste a Google Maps link.");
+      setError("Add at least one file, voice note, or Google Maps link.");
       return;
     }
 
     setIsSubmitting(true);
     setStepIdx(0);
-
     try {
       const fd = new FormData();
       brochures.forEach((f) => fd.append("brochures", f));
@@ -252,19 +215,11 @@ export function DropZone() {
       fd.append("extraText", extraText.trim());
       fd.append("interiorTheme", interiorTheme);
 
-      const res = await fetch("/api/extract", {
-        method: "POST",
-        body: fd,
-      });
-      const json = (await res.json()) as {
-        projectId?: string;
-        error?: string;
-      };
-
+      const res = await fetch("/api/extract", { method: "POST", body: fd });
+      const json = (await res.json()) as { projectId?: string; error?: string };
       if (!res.ok || !json.projectId) {
-        throw new Error(json.error || "Extraction failed. Please try again.");
+        throw new Error(json.error || "Extraction failed.");
       }
-
       router.push(`/studio/${json.projectId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -274,16 +229,19 @@ export function DropZone() {
 
   const mm = String(Math.floor(recordSeconds / 60)).padStart(2, "0");
   const ss = String(recordSeconds % 60).padStart(2, "0");
-  const totalCount =
-    brochures.length +
-    floorPlans.length +
-    photos.length +
-    (logo ? 1 : 0) +
-    (voiceFile ? 1 : 0);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Unified smart drop banner */}
+    <form onSubmit={handleSubmit} className="space-y-10">
+      <div>
+        <h1 className="text-3xl font-semibold tracking-[-0.025em] text-foreground">
+          Add project source files
+        </h1>
+        <p className="mt-2 text-[15px] text-ink-secondary">
+          Drop whatever you have. You review every detail before publishing.
+        </p>
+      </div>
+
+      {/* Unified hairline upload matrix — flat, zero nested card stacks */}
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -292,247 +250,112 @@ export function DropZone() {
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleSmartDrop}
         className={cn(
-          "relative rounded-3xl border-2 border-dashed p-6 transition-all md:p-8",
-          isDragging
-            ? "border-amber-500 bg-amber-50/70 scale-[1.005]"
-            : "border-slate-300 bg-white/90 hover:border-slate-400"
+          "divide-y divide-border rounded-xl border bg-white transition",
+          isDragging ? "border-accent ring-2 ring-accent/20" : "border-border"
         )}
       >
-        <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">
-              Zero-Form Intake
-            </p>
-            <h2 className="font-display text-2xl font-semibold text-slate-900 md:text-3xl">
-              Dump raw project files in one shot
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Drag everything here or pick by bucket. Gemini 2.5 Flash reads PDFs, floor plans &amp; Marathi/Hindi/English voice notes together.
-            </p>
-          </div>
-          {totalCount > 0 && (
-            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">
-              <Upload className="h-3.5 w-3.5 text-amber-400" />
-              {totalCount} file{totalCount === 1 ? "" : "s"} queued
-            </span>
-          )}
-        </div>
-
-        {/* 4 Clean Upload Buckets */}
-        <div className="grid gap-4 md:grid-cols-2">
-          {/* Floor plans */}
-          <div className="rounded-2xl border border-border bg-surface-muted/60 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                  <Layers className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Floor Plans</h3>
-                  <p className="text-xs text-slate-500">PNG, JPG, PDF — builds editable 2D/3D geometry</p>
-                </div>
-              </div>
-              <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-                Browse
-                <input
-                  type="file"
-                  multiple
-                  accept=".png,.jpg,.jpeg,.webp,.pdf,image/*,application/pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files) {
-                      setFloorPlans((prev) => [...prev, ...Array.from(e.target.files!)]);
-                    }
-                  }}
-                />
-              </label>
-            </div>
-            <FileChips
-              files={floorPlans}
-              onRemove={(idx) => setFloorPlans((prev) => prev.filter((_, i) => i !== idx))}
-            />
-          </div>
-
-          {/* Brochure / Rate Card / RERA */}
-          <div className="rounded-2xl border border-border bg-surface-muted/60 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-                  <FileText className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Brochure / Rate Card / RERA
-                  </h3>
-                  <p className="text-xs text-slate-500">PDF or scans of pricing &amp; amenities</p>
-                </div>
-              </div>
-              <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-                Browse
-                <input
-                  type="file"
-                  multiple
-                  accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files) {
-                      setBrochures((prev) => [...prev, ...Array.from(e.target.files!)]);
-                    }
-                  }}
-                />
-              </label>
-            </div>
-            <FileChips
-              files={brochures}
-              onRemove={(idx) => setBrochures((prev) => prev.filter((_, i) => i !== idx))}
-            />
-          </div>
-
-          {/* Site photos */}
-          <div className="rounded-2xl border border-border bg-surface-muted/60 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-                  <ImageIcon className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Site / Exterior Photos</h3>
-                  <p className="text-xs text-slate-500">Used for hero visuals, PDFs &amp; ads</p>
-                </div>
-              </div>
-              <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-                Browse
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files) {
-                      setPhotos((prev) => [...prev, ...Array.from(e.target.files!)]);
-                    }
-                  }}
-                />
-              </label>
-            </div>
-            <FileChips
-              files={photos}
-              onRemove={(idx) => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
-            />
-          </div>
-
-          {/* Builder logo */}
-          <div className="rounded-2xl border border-border bg-surface-muted/60 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-200/80 text-slate-800">
-                  <Sparkles className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Builder Logo</h3>
-                  <p className="text-xs text-slate-500">Optional transparent PNG/JPG</p>
-                </div>
-              </div>
-              <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-                {logo ? "Replace" : "Browse"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files?.[0]) setLogo(e.target.files[0]);
-                  }}
-                />
-              </label>
-            </div>
-            <FileChips files={logo ? [logo] : []} onRemove={() => setLogo(null)} />
-          </div>
-        </div>
+        <UploadRow
+          icon={Layers}
+          title="Floor plans"
+          hint="PNG, JPG, WebP, or PDF"
+          accept=".png,.jpg,.jpeg,.webp,.pdf,image/*,application/pdf"
+          multiple
+          files={floorPlans}
+          onPick={(list) => setFloorPlans((prev) => [...prev, ...list])}
+          onRemove={(i) => setFloorPlans((prev) => prev.filter((_, idx) => idx !== i))}
+        />
+        <UploadRow
+          icon={FileText}
+          title="Brochure or rate card"
+          hint="PDF or image scan"
+          accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*"
+          multiple
+          files={brochures}
+          onPick={(list) => setBrochures((prev) => [...prev, ...list])}
+          onRemove={(i) => setBrochures((prev) => prev.filter((_, idx) => idx !== i))}
+        />
+        <UploadRow
+          icon={ImageIcon}
+          title="Property photos"
+          hint="Used in microsite, PDFs, ads, and reels"
+          accept="image/*"
+          multiple
+          files={photos}
+          onPick={(list) => setPhotos((prev) => [...prev, ...list])}
+          onRemove={(i) => setPhotos((prev) => prev.filter((_, idx) => idx !== i))}
+        />
+        <UploadRow
+          icon={Upload}
+          title="Builder logo"
+          hint="Optional PNG or JPG"
+          accept="image/*"
+          files={logo ? [logo] : []}
+          onPick={(list) => list[0] && setLogo(list[0])}
+          onRemove={() => setLogo(null)}
+        />
       </div>
 
-      {/* Voice Note Recorder + Maps Link */}
-      <div className="grid gap-5 md:grid-cols-2">
-        <div className="rounded-2xl border border-border bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div
-                className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-xl",
-                  isRecording ? "bg-rose-100 text-rose-600" : "bg-amber-50 text-amber-700"
-                )}
-              >
-                <Mic className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  2-Min Builder Voice Note
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Speak in Marathi, Hindi, Hinglish, or English
-                </p>
-              </div>
-            </div>
-            <span className="font-mono text-xs font-semibold text-slate-500">
+      {/* Location + Voice side-by-side without outer heavy cards */}
+      <div className="grid gap-10 md:grid-cols-2">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <Mic className="h-4 w-4 text-ink-secondary" />
+              Voice note
+            </label>
+            <span className="text-xs tabular-nums text-ink-muted">
               {mm}:{ss} / 02:00
             </span>
           </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {!isRecording ? (
               <button
                 type="button"
                 onClick={startRecording}
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-foreground px-3.5 text-xs font-medium text-white hover:bg-neutral-800"
               >
-                <Mic className="h-3.5 w-3.5 text-amber-400" />
-                {voiceFile ? "Record Again" : "Start Recording"}
+                <Mic className="h-3.5 w-3.5" />
+                {voiceFile ? "Re-record" : "Record"}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={stopRecording}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-rose-600 px-3.5 text-xs font-medium text-white hover:bg-rose-700"
               >
-                <Square className="h-3.5 w-3.5 fill-current" />
-                Stop Recording
+                <Square className="h-3 w-3 fill-current" />
+                Stop
               </button>
             )}
-
-            <label className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-              Upload Audio
+            <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-border bg-white px-3.5 text-xs font-medium text-foreground hover:border-neutral-400">
+              Upload audio
               <input
                 type="file"
                 accept="audio/*,.mp3,.wav,.m4a,.ogg,.opus"
                 className="hidden"
-                onChange={(e) => {
-                  if (e.target.files?.[0]) replaceVoiceFile(e.target.files[0]);
-                }}
+                onChange={(e) => e.target.files?.[0] && replaceVoiceFile(e.target.files[0])}
               />
             </label>
-
             {isRecording && (
-              <div className="flex items-center gap-1 pl-2" aria-label="Recording">
+              <div className="flex items-center gap-1 pl-1">
                 {[0, 0.15, 0.3, 0.1, 0.25].map((delay, i) => (
                   <span
                     key={i}
-                    className="h-5 w-1 rounded-full bg-rose-500"
-                    style={{
-                      animation: `pulse-bar 0.8s ease-in-out ${delay}s infinite`,
-                    }}
+                    className="h-4 w-0.5 rounded-full bg-rose-500"
+                    style={{ animation: `pulse-bar 0.8s ease-in-out ${delay}s infinite` }}
                   />
                 ))}
               </div>
             )}
           </div>
-
           {voiceUrl && voiceFile && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl bg-surface-muted p-2.5">
-              <audio controls src={voiceUrl} className="h-8 flex-1" />
+            <div className="flex items-center gap-2">
+              <audio controls src={voiceUrl} className="h-9 flex-1" />
               <button
                 type="button"
                 onClick={() => replaceVoiceFile(null)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-rose-600"
-                title="Remove audio"
+                className="p-1.5 text-ink-muted hover:text-rose-600"
+                aria-label="Remove audio"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -540,53 +363,44 @@ export function DropZone() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-border bg-white p-5 shadow-xs space-y-4">
+        <div className="space-y-4">
           <div>
             <label
               htmlFor="mapsUrl"
-              className="flex items-center gap-2 text-sm font-semibold text-slate-900"
+              className="flex items-center gap-2 text-sm font-medium text-foreground"
             >
-              <MapPin className="h-4 w-4 text-emerald-700" />
-              Google Maps Link or Locality
+              <MapPin className="h-4 w-4 text-ink-secondary" />
+              Location or Google Maps link
             </label>
             <input
               id="mapsUrl"
               type="text"
               value={mapsUrl}
               onChange={(e) => setMapsUrl(e.target.value)}
-              placeholder="Paste maps.app.goo.gl link, lat/lng, or 'Beed Bypass, Sambhajinagar'"
-              className="mt-2 w-full rounded-xl border border-slate-300 bg-surface-muted/40 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-600 focus:bg-white focus:outline-none"
+              placeholder="Paste link or city name"
+              className="mt-2 h-10 w-full rounded-lg border border-border bg-white px-3 text-sm text-foreground placeholder:text-ink-muted focus:border-foreground focus:outline-none"
             />
           </div>
-
           <div>
-            <label
-              htmlFor="extraText"
-              className="text-xs font-semibold uppercase tracking-wide text-slate-500"
-            >
-              Quick Notes / WhatsApp Blur (Optional)
+            <label htmlFor="extraText" className="text-sm font-medium text-foreground">
+              Notes
             </label>
             <textarea
               id="extraText"
               rows={2}
               value={extraText}
               onChange={(e) => setExtraText(e.target.value)}
-              placeholder="e.g. RERA P51500099999, 2 & 3 BHK from 52L, possession Dec 2027, clubhouse + EV bays..."
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-surface-muted/40 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-600 focus:bg-white focus:outline-none"
+              placeholder="Optional pricing, RERA, or possession notes"
+              className="mt-2 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground placeholder:text-ink-muted focus:border-foreground focus:outline-none"
             />
           </div>
         </div>
       </div>
 
-      {/* Interior Theme Picker */}
-      <div className="rounded-2xl border border-border bg-white p-5 shadow-xs">
-        <div className="mb-3 flex items-center gap-2">
-          <Palette className="h-4 w-4 text-amber-700" />
-          <h3 className="text-sm font-semibold text-slate-900">
-            Default 3D Interior Theme
-          </h3>
-        </div>
-        <div className="grid gap-3 md:grid-cols-3">
+      {/* Compact Interior Theme Swatches */}
+      <div className="border-t border-border pt-8">
+        <p className="mb-3 text-sm font-medium text-foreground">3D interior finish</p>
+        <div className="flex flex-wrap gap-2.5">
           {THEME_OPTIONS.map((opt) => {
             const active = interiorTheme === opt.id;
             return (
@@ -595,32 +409,22 @@ export function DropZone() {
                 type="button"
                 onClick={() => setInteriorTheme(opt.id)}
                 className={cn(
-                  "rounded-xl border p-3.5 text-left transition-all",
+                  "inline-flex items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm font-medium transition",
                   active
-                    ? "border-slate-900 bg-slate-900 text-white shadow-sm"
-                    : "border-border bg-surface-muted/40 text-slate-800 hover:border-slate-400"
+                    ? "border-foreground bg-foreground text-white"
+                    : "border-border bg-white text-foreground hover:border-neutral-400"
                 )}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold">{opt.name}</span>
-                  <div className="flex -space-x-1">
-                    {opt.swatches.map((hex) => (
-                      <span
-                        key={hex}
-                        className="h-4 w-4 rounded-full border border-white/70"
-                        style={{ backgroundColor: hex }}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <p
-                  className={cn(
-                    "mt-1 text-xs",
-                    active ? "text-slate-300" : "text-slate-500"
-                  )}
-                >
-                  {opt.desc}
-                </p>
+                <span className="flex -space-x-1">
+                  {opt.swatches.map((hex) => (
+                    <span
+                      key={hex}
+                      className="h-3.5 w-3.5 rounded-full border border-white/80"
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </span>
+                {opt.name}
               </button>
             );
           })}
@@ -628,39 +432,65 @@ export function DropZone() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+        <p className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {error}
-        </div>
+        </p>
       )}
 
-      {/* Submit Bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-900 p-5 text-white md:flex-row md:items-center md:justify-between">
-        <div>
-          <p className="text-sm font-semibold">
-            {isSubmitting ? PIPELINE_STEPS[stepIdx] : "Ready to extract canonical project JSON"}
-          </p>
-          <p className="text-xs text-slate-400">
-            Creates a draft in review mode — you&apos;ll verify missing fields &amp; 2D floor plans before launch.
-          </p>
-        </div>
+      {/* Action Footer */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
+        <span className="text-sm text-ink-secondary">
+          {isSubmitting ? PIPELINE_STEPS[stepIdx] : "Creates a draft for review."}
+        </span>
         <button
           type="submit"
           disabled={isSubmitting || isRecording}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-11 items-center gap-2 rounded-lg bg-foreground px-6 text-sm font-medium text-white transition hover:bg-neutral-800 disabled:opacity-60"
         >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Extracting...
-            </>
-          ) : (
-            <>
-              <Sparkles className="h-4 w-4" />
-              Dump &amp; Extract Project
-            </>
-          )}
+          {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+          {isSubmitting ? "Extracting..." : "Extract project"}
         </button>
       </div>
     </form>
+  );
+}
+
+function UploadRow(props: {
+  icon: React.ElementType;
+  title: string;
+  hint: string;
+  accept: string;
+  multiple?: boolean;
+  files: File[];
+  onPick: (files: File[]) => void;
+  onRemove: (index: number) => void;
+}) {
+  const Icon = props.icon;
+  return (
+    <div className="p-4 sm:px-5">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <Icon className="h-4 w-4 shrink-0 text-ink-secondary" />
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">{props.title}</p>
+            <p className="text-xs text-ink-muted">{props.hint}</p>
+          </div>
+        </div>
+        <label className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md border border-border bg-white px-3 text-xs font-medium text-foreground hover:border-neutral-400">
+          {props.files.length > 0 && !props.multiple ? "Replace" : "Choose"}
+          <input
+            type="file"
+            multiple={props.multiple}
+            accept={props.accept}
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files) props.onPick(Array.from(e.target.files));
+              e.target.value = "";
+            }}
+          />
+        </label>
+      </div>
+      <FileChips files={props.files} onRemove={props.onRemove} />
+    </div>
   );
 }

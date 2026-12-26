@@ -28,9 +28,9 @@ export function LeadCaptureModal({
   source = "microsite_form",
   interestedUnit,
   estimatedBudgetLakhs,
-  title = "Book a Private Site Visit",
+  title = "Book site visit",
   subtitle,
-  submitLabel = "Request Instant Callback",
+  submitLabel = "Request callback",
   onSubmitted,
 }: LeadCaptureModalProps) {
   const [name, setName] = useState("");
@@ -46,7 +46,7 @@ export function LeadCaptureModal({
     e.preventDefault();
     setError(null);
     if (!name.trim() || phone.replace(/\D/g, "").length < 10) {
-      setError("Please enter your name and a valid 10-digit mobile number.");
+      setError("Enter your name and a 10-digit mobile number.");
       return;
     }
 
@@ -70,12 +70,12 @@ export function LeadCaptureModal({
         error?: string;
         webhookStatus?: string;
       };
-      if (!res.ok) throw new Error(json.error || "Could not submit your request.");
+      if (!res.ok) throw new Error(json.error || "Request failed.");
 
       const msg =
         json.webhookStatus === "dispatched"
-          ? "Confirmed! Our advisor will call you shortly."
-          : "Thank you! Your inquiry has been registered with the sales team.";
+          ? "Confirmed. An advisor will call shortly."
+          : "Saved. The sales team has your request.";
       setDone(msg);
       onSubmitted?.({
         name: name.trim(),
@@ -83,101 +83,97 @@ export function LeadCaptureModal({
         webhookStatus: json.webhookStatus ?? "skipped",
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Submission failed.");
+      setError(err instanceof Error ? err.message : "Request failed.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs">
-      <div className="relative w-full max-w-md rounded-3xl border border-border bg-white p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111315]/60 p-4 backdrop-blur-xs">
+      <div className="relative w-full max-w-md rounded-lg border border-border bg-surface p-6">
         <button
           type="button"
           onClick={() => {
             setDone(null);
             onClose();
           }}
-          className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          aria-label="Close modal"
+          className="absolute right-4 top-4 rounded p-1 text-ink-muted transition hover:text-foreground"
+          aria-label="Close"
         >
           <X className="h-4.5 w-4.5" />
         </button>
 
         {done ? (
-          <div className="py-6 text-center space-y-3">
-            <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
-            <h3 className="font-display text-2xl font-bold text-slate-900">
-              You&apos;re All Set
+          <div className="space-y-3 py-6 text-center">
+            <CheckCircle2 className="mx-auto h-9 w-9 text-[#0f6e56]" />
+            <h3 className="text-[20px] font-semibold text-foreground">
+              Request sent
             </h3>
-            <p className="text-sm text-slate-600">{done}</p>
+            <p className="text-[14px] text-ink-secondary">{done}</p>
             <button
               type="button"
               onClick={() => {
                 setDone(null);
                 onClose();
               }}
-              className="mt-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white"
+              className="mt-2 rounded-md bg-foreground px-5 py-2 text-[13px] font-medium text-background"
             >
-              Done
+              Close
             </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-700">
-                {projectName}
-              </p>
-              <h3 className="mt-0.5 font-display text-2xl font-bold text-slate-900">
+            <div className="pr-6">
+              <p className="text-[12px] text-ink-muted">{projectName}</p>
+              <h3 className="mt-0.5 text-[22px] font-semibold tracking-tight text-foreground">
                 {title}
               </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                {subtitle || "Get floor availability, exact payment schedule & callback details."}
-              </p>
+              {subtitle && (
+                <p className="mt-1 text-[13px] text-ink-secondary">{subtitle}</p>
+              )}
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700">Full Name *</label>
+              <label className="text-[13px] font-medium text-foreground">Name</label>
               <input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Amit Kulkarni"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-amber-600 focus:outline-none"
+                placeholder="Amit Kulkarni"
+                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-[14px] focus:border-foreground focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700">
-                Mobile / WhatsApp Number *
-              </label>
+              <label className="text-[13px] font-medium text-foreground">Mobile</label>
               <input
                 required
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="98220 12345"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-amber-600 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-[14px] tabular-nums focus:border-foreground focus:outline-none"
               />
             </div>
 
             {source !== "emi_pdf_gate" && (
               <div>
-                <label className="text-xs font-semibold text-slate-700">
-                  Email (Optional)
+                <label className="text-[13px] font-medium text-foreground">
+                  Email (optional)
                 </label>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="amit@example.com"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-amber-600 focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-[14px] focus:border-foreground focus:outline-none"
                 />
               </div>
             )}
 
             {error && (
-              <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+              <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-800">
                 {error}
               </p>
             )}
@@ -185,10 +181,10 @@ export function LeadCaptureModal({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-foreground px-4 py-2.5 text-[14px] font-medium text-background transition hover:opacity-90 disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {submitting ? "Submitting..." : submitLabel}
+              {submitting ? "Sending..." : submitLabel}
             </button>
           </form>
         )}

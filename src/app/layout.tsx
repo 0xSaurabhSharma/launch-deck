@@ -4,11 +4,12 @@ import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-plus-jakarta",
   display: "swap",
 });
 
+// Loaded strictly for A4 print brochure typography
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
   weight: ["500", "600", "700"],
@@ -17,9 +18,8 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "ReLaunch Deck — Real Estate Project Launcher Kit",
-  description:
-    "Turn one raw project dump (PDFs, floor plans, Maps link, and a 2-minute voice note) into a 3D kit, microsite, PDF collateral, and social campaign.",
+  title: "ReLaunch Deck",
+  description: "Real estate launch studio for Indian developers.",
 };
 
 export default function RootLayout({
@@ -29,7 +29,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${plusJakarta.variable} ${cormorant.variable}`}>
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen bg-background text-foreground antialiased">
+        {children}
+      </body>
     </html>
   );
 }

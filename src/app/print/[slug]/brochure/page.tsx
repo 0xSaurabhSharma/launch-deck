@@ -121,10 +121,10 @@ export default async function PrintBrochurePage(props: {
             >
               {bundle.unitTypes.map((u) => u.bhk).join(" · ") || "Exclusive Residences"}
             </div>
-            <h1 className="font-display text-6xl font-bold leading-[1.03] drop-shadow-md">
+            <h1 className="font-print text-6xl font-bold leading-[1.03] drop-shadow-md">
               {data.identity.name}
             </h1>
-            <p className="font-display text-2xl italic text-amber-200 max-w-lg">
+            <p className="font-print text-2xl italic text-amber-200 max-w-lg">
               {data.identity.tagline}
             </p>
             <div className="flex items-end gap-8 pt-4 border-t border-white/25">
@@ -132,7 +132,7 @@ export default async function PrintBrochurePage(props: {
                 <p className="text-[10px] uppercase tracking-[0.2em] text-slate-200">
                   Starting Price
                 </p>
-                <p className="font-display text-4xl font-bold text-amber-300">
+                <p className="font-print text-4xl font-bold text-amber-300">
                   {formatLakhs(data.pricingRules.startingPriceLakhs)}
                 </p>
               </div>
@@ -140,7 +140,7 @@ export default async function PrintBrochurePage(props: {
                 <p className="text-[10px] uppercase tracking-[0.2em] text-slate-200">
                   Possession
                 </p>
-                <p className="font-display text-2xl font-bold text-white">
+                <p className="font-print text-2xl font-bold text-white">
                   {data.identity.possessionDate || "Scheduled"}
                 </p>
               </div>
@@ -167,7 +167,7 @@ export default async function PrintBrochurePage(props: {
             <p className="text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: accent }}>
               01 · Project Vision &amp; Lifestyle
             </p>
-            <h2 className="mt-0.5 font-display text-4xl font-bold" style={{ color: primary }}>
+            <h2 className="mt-0.5 font-print text-4xl font-bold" style={{ color: primary }}>
               Crafted for Elevated Urban Living
             </h2>
           </div>
@@ -239,7 +239,7 @@ export default async function PrintBrochurePage(props: {
             <p className="text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: accent }}>
               02 · Connectivity
             </p>
-            <h2 className="mt-0.5 font-display text-4xl font-bold" style={{ color: primary }}>
+            <h2 className="mt-0.5 font-print text-4xl font-bold" style={{ color: primary }}>
               At the Heart of {data.location.locality || data.location.city}
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-600">{data.location.address}</p>
@@ -308,7 +308,7 @@ export default async function PrintBrochurePage(props: {
             <p className="text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: accent }}>
               03 · Interiors &amp; Floor Plans
             </p>
-            <h2 className="mt-0.5 font-display text-4xl font-bold" style={{ color: primary }}>
+            <h2 className="mt-0.5 font-print text-4xl font-bold" style={{ color: primary }}>
               Smart, Cross-Ventilated Layouts
             </h2>
           </div>
@@ -357,7 +357,7 @@ export default async function PrintBrochurePage(props: {
                     >
                       {u.bhk}
                     </span>
-                    <h3 className="mt-1.5 font-display text-2xl font-bold text-slate-900">
+                    <h3 className="mt-1.5 font-print text-2xl font-bold text-slate-900">
                       {u.label}
                     </h3>
                     <dl className="mt-2 space-y-1 text-[11px]">
@@ -396,7 +396,7 @@ export default async function PrintBrochurePage(props: {
             <p className="text-[11px] font-bold uppercase tracking-[0.22em]" style={{ color: accent }}>
               04 · Specifications
             </p>
-            <h2 className="mt-0.5 font-display text-4xl font-bold" style={{ color: primary }}>
+            <h2 className="mt-0.5 font-print text-4xl font-bold" style={{ color: primary }}>
               Materiality &amp; Finishing Standards
             </h2>
           </div>
@@ -446,7 +446,7 @@ export default async function PrintBrochurePage(props: {
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">
               {contactSub}
             </p>
-            <h3 className="font-display text-3xl font-bold">{contactName}</h3>
+            <h3 className="font-print text-3xl font-bold">{contactName}</h3>
             <p className="text-xl font-bold text-amber-300">{contactPhone}</p>
             <p className="text-[11px] text-slate-200 max-w-sm">{data.location.address}</p>
             <p className="pt-2 font-mono text-[10px] text-slate-300">

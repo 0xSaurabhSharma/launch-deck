@@ -1,14 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8f7f4;
-  --foreground: #0f172a;
+  --background: #f9f8f6;
+  --foreground: #111315;
   --surface: #ffffff;
-  --surface-muted: #f1efe9;
-  --border: #e5e0d5;
-  --accent: #b45309;
-  --accent-soft: #fef3c7;
-  --emerald: #047857;
+  --surface-muted: #f2f0ec;
+  --border: #e6e3dc;
+  --ink-secondary: #5a5f68;
+  --ink-muted: #848992;
+  --accent: #a8622a;
+  --accent-soft: #f5ebe2;
+  --emerald: #0f6e56;
 }
 
 @theme inline {
@@ -17,11 +19,14 @@
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
   --color-border: var(--border);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-emerald-brand: var(--emerald);
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-display: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-print: var(--font-cormorant), Georgia, serif;
 }
 
 * {
@@ -33,22 +38,35 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
-  background: #d9770633;
-  color: #0f172a;
+  background: #a8622a26;
+  color: #111315;
 }
 
-.studio-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
-  background-size: 28px 28px;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes pulse-bar {
   0%, 100% { transform: scaleY(0.35); }
   50% { transform: scaleY(1); }
+}
+
+/* Smooth hairline scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-thumb {
+  background: #d5d1c8;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
 }

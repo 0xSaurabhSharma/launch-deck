@@ -63,7 +63,7 @@ export default async function PrintPriceSheetPage(props: {
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">
               Approved Price Sheet · Indicative
             </p>
-            <h1 className="mt-1 font-display text-4xl font-bold">{data.identity.name}</h1>
+            <h1 className="mt-1 font-print text-4xl font-bold">{data.identity.name}</h1>
             <p className="text-xs text-slate-200">
               {[data.location.locality, data.location.city].filter(Boolean).join(", ")} · Possession: {data.identity.possessionDate || "Scheduled"}
             </p>

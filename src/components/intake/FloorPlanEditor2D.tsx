@@ -292,16 +292,16 @@ export function FloorPlanEditor2D({
     .join(" ");
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+    <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
       {/* Left: Canvas Area */}
-      <div className="rounded-2xl border border-border bg-white shadow-xs overflow-hidden">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         {/* Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-muted/60 px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-2">
+          <div className="flex flex-wrap items-center gap-1">
             {[
-              { id: "select" as const, label: "Select / Drag", icon: MousePointer2 },
-              { id: "add_wall" as const, label: "Add Wall", icon: Plus },
-              { id: "add_opening" as const, label: "Add Opening", icon: DoorOpen },
+              { id: "select" as const, label: "Select", icon: MousePointer2 },
+              { id: "add_wall" as const, label: "Wall", icon: Plus },
+              { id: "add_opening" as const, label: "Opening", icon: DoorOpen },
               { id: "delete" as const, label: "Delete", icon: Trash2 },
             ].map((btn) => {
               const Icon = btn.icon;
@@ -315,10 +315,10 @@ export function FloorPlanEditor2D({
                     setPendingWallStart(null);
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition",
+                    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition",
                     active
-                      ? "bg-slate-900 text-white"
-                      : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+                      ? "bg-foreground text-background"
+                      : "text-ink-secondary hover:bg-surface-muted hover:text-foreground"
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -331,7 +331,7 @@ export function FloorPlanEditor2D({
               <select
                 value={newOpeningType}
                 onChange={(e) => setNewOpeningType(e.target.value as OpeningType)}
-                className="ml-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium"
+                className="ml-1 rounded-md border border-border bg-surface px-2 py-1 text-[12px]"
               >
                 {OPENING_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -342,36 +342,36 @@ export function FloorPlanEditor2D({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-[12px]">
             <button
               type="button"
               onClick={() => setSnapToGrid((s) => !s)}
               className={cn(
-                "inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-medium",
+                "inline-flex items-center gap-1 rounded-md border px-2 py-1 font-medium",
                 snapToGrid
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                  : "border-slate-200 bg-white text-slate-600"
+                  ? "border-foreground/30 bg-surface text-foreground"
+                  : "border-border text-ink-muted"
               )}
             >
               <Grid3x3 className="h-3.5 w-3.5" />
-              0.1m Snap
+              Snap
             </button>
             <button
               type="button"
               onClick={() => setShowTourPath((s) => !s)}
               className={cn(
-                "inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-medium",
+                "inline-flex items-center gap-1 rounded-md border px-2 py-1 font-medium",
                 showTourPath
-                  ? "border-amber-300 bg-amber-50 text-amber-800"
-                  : "border-slate-200 bg-white text-slate-600"
+                  ? "border-foreground/30 bg-surface text-foreground"
+                  : "border-border text-ink-muted"
               )}
             >
               <Route className="h-3.5 w-3.5" />
-              Tour Path
+              Path
             </button>
             {sourcePlanUrl && (
-              <label className="flex items-center gap-1.5 text-slate-600">
-                Overlay
+              <label className="flex items-center gap-1.5 text-ink-secondary">
+                Trace
                 <input
                   type="range"
                   min={0}
@@ -379,28 +379,27 @@ export function FloorPlanEditor2D({
                   step={0.05}
                   value={overlayOpacity}
                   onChange={(e) => setOverlayOpacity(Number(e.target.value))}
-                  className="w-20 accent-amber-600"
+                  className="w-16 accent-[#111315]"
                 />
               </label>
             )}
           </div>
         </div>
 
-        {/* Hint bar */}
-        <div className="flex items-center justify-between border-b border-border/60 bg-white px-4 py-1.5 text-[11px] text-slate-500">
+        {/* Status line */}
+        <div className="flex items-center justify-between border-b border-border px-3 py-1.5 text-[12px] text-ink-muted">
           <span>
-            {tool === "select" &&
-              "Click rooms/walls/openings to edit. Drag amber corner dots to reposition walls."}
+            {tool === "select" && "Select room, wall, or drag endpoints."}
             {tool === "add_wall" &&
               (pendingWallStart
-                ? `Start set at (${pendingWallStart[0]}m, ${pendingWallStart[1]}m). Click end point.`
-                : "Click first point on grid to start a new wall.")}
+                ? `Start (${pendingWallStart[0]}m, ${pendingWallStart[1]}m). Click end.`
+                : "Click start point for wall.")}
             {tool === "add_opening" &&
-              `Click close to any wall to drop a ${newOpeningType.replace("_", " ")}.`}
-            {tool === "delete" && "Click any wall or opening to remove it."}
+              `Click a wall to add ${newOpeningType.replace("_", " ")}.`}
+            {tool === "delete" && "Click a wall or opening to remove it."}
           </span>
-          <span className="font-mono">
-            {geometry.widthM.toFixed(1)}m × {geometry.depthM.toFixed(1)}m · {geometry.rooms.length} rooms · {geometry.walls.length} walls
+          <span className="tabular-nums">
+            {geometry.widthM.toFixed(1)}×{geometry.depthM.toFixed(1)}m · {geometry.rooms.length} rooms
           </span>
         </div>
 
@@ -690,61 +689,60 @@ export function FloorPlanEditor2D({
       </div>
 
       {/* Right Inspector */}
-      <aside className="space-y-4">
-        {/* Save & AI Re-extract actions */}
-        {onSave && (
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={isSaving}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
-          >
-            <Save className="h-3.5 w-3.5 text-amber-400" />
-            {isSaving ? "Saving Plan Geometry..." : "Save 2D Floor Plan Changes"}
-          </button>
-        )}
-        {onReExtract && sourcePlanUrl && (
-          <button
-            type="button"
-            onClick={onReExtract}
-            disabled={isReExtracting}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
-          >
-            {isReExtracting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-            )}
-            {isReExtracting ? "Re-Extracting with AI..." : "Re-Extract Plan with AI (2-Stage CAD)"}
-          </button>
-        )}
+      <aside className="space-y-6">
+        <div className="space-y-2">
+          {onSave && (
+            <button
+              type="button"
+              onClick={onSave}
+              disabled={isSaving}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-foreground px-4 py-2 text-[13px] font-medium text-background transition hover:opacity-90 disabled:opacity-60"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {isSaving ? "Saving..." : "Save plan"}
+            </button>
+          )}
+          {onReExtract && sourcePlanUrl && (
+            <button
+              type="button"
+              onClick={onReExtract}
+              disabled={isReExtracting}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 py-2 text-[13px] font-medium text-foreground transition hover:border-foreground/40 disabled:opacity-60"
+            >
+              {isReExtracting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {isReExtracting ? "Re-extracting..." : "Re-extract plan"}
+            </button>
+          )}
+        </div>
 
         {/* Selected Room Editor */}
         {selectedRoom && (
-          <div className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-3">
+          <div className="space-y-3 border-t border-border pt-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Room Inspector
-              </h4>
-              <span className="font-mono text-[10px] text-slate-400">{selectedRoom.id}</span>
+              <h4 className="text-[13px] font-semibold text-foreground">Room</h4>
+              <span className="font-mono text-[11px] text-ink-muted">{selectedRoom.id}</span>
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-slate-600">Display Label</label>
+              <label className="text-[12px] text-ink-secondary">Label</label>
               <input
                 value={selectedRoom.label}
                 onChange={(e) => updateRoom(selectedRoom.id, { label: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                className="mt-1 w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-[13px]"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] font-semibold text-slate-600">Type</label>
+                <label className="text-[12px] text-ink-secondary">Type</label>
                 <select
                   value={selectedRoom.type}
                   onChange={(e) =>
                     updateRoom(selectedRoom.id, { type: e.target.value as RoomType })
                   }
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                  className="mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-[13px]"
                 >
                   {ROOM_TYPES.map((t) => (
                     <option key={t} value={t}>
@@ -754,7 +752,7 @@ export function FloorPlanEditor2D({
                 </select>
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-slate-600">Area (sq.ft)</label>
+                <label className="text-[12px] text-ink-secondary">Area (sq.ft)</label>
                 <input
                   type="number"
                   value={selectedRoom.areaSqFt ?? ""}
@@ -763,7 +761,7 @@ export function FloorPlanEditor2D({
                       areaSqFt: e.target.value ? Number(e.target.value) : undefined,
                     })
                   }
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                  className="mt-1 w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-[13px] tabular-nums"
                 />
               </div>
             </div>
@@ -772,11 +770,9 @@ export function FloorPlanEditor2D({
 
         {/* Selected Wall Editor */}
         {selectedWall && (
-          <div className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-3">
+          <div className="space-y-3 border-t border-border pt-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Wall Inspector
-              </h4>
+              <h4 className="text-[13px] font-semibold text-foreground">Wall</h4>
               <button
                 type="button"
                 onClick={() => {
@@ -787,12 +783,13 @@ export function FloorPlanEditor2D({
                   });
                   setSelectedWallId(null);
                 }}
-                className="text-rose-600 hover:text-rose-700"
+                className="text-ink-muted hover:text-rose-600"
+                aria-label="Delete wall"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+            <label className="flex items-center gap-2 text-[13px] text-foreground">
               <input
                 type="checkbox"
                 checked={selectedWall.isExterior}
@@ -811,10 +808,10 @@ export function FloorPlanEditor2D({
                   })
                 }
               />
-              Exterior Wall (0.23m)
+              Exterior wall (0.23m)
             </label>
-            <p className="font-mono text-[11px] text-slate-500">
-              ({selectedWall.start[0]}, {selectedWall.start[1]}) → ({selectedWall.end[0]},{" "}
+            <p className="font-mono text-[11px] text-ink-muted tabular-nums">
+              ({selectedWall.start[0]}, {selectedWall.start[1]}) to ({selectedWall.end[0]},{" "}
               {selectedWall.end[1]})
             </p>
           </div>
@@ -822,11 +819,9 @@ export function FloorPlanEditor2D({
 
         {/* Selected Opening Editor */}
         {selectedOpening && (
-          <div className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-3">
+          <div className="space-y-3 border-t border-border pt-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Opening Inspector
-              </h4>
+              <h4 className="text-[13px] font-semibold text-foreground">Opening</h4>
               <button
                 type="button"
                 onClick={() => {
@@ -836,13 +831,14 @@ export function FloorPlanEditor2D({
                   });
                   setSelectedOpeningId(null);
                 }}
-                className="text-rose-600 hover:text-rose-700"
+                className="text-ink-muted hover:text-rose-600"
+                aria-label="Delete opening"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-slate-600">Type</label>
+              <label className="text-[12px] text-ink-secondary">Type</label>
               <select
                 value={selectedOpening.type}
                 onChange={(e) =>
@@ -850,7 +846,7 @@ export function FloorPlanEditor2D({
                     type: e.target.value as OpeningType,
                   })
                 }
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                className="mt-1 w-full rounded-md border border-border bg-surface px-2 py-1.5 text-[13px]"
               >
                 {OPENING_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -861,7 +857,7 @@ export function FloorPlanEditor2D({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] font-semibold text-slate-600">Offset (m)</label>
+                <label className="text-[12px] text-ink-secondary">Offset (m)</label>
                 <input
                   type="number"
                   step="0.05"
@@ -871,11 +867,11 @@ export function FloorPlanEditor2D({
                       offsetM: Number(e.target.value),
                     })
                   }
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                  className="mt-1 w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-[13px] tabular-nums"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-slate-600">Width (m)</label>
+                <label className="text-[12px] text-ink-secondary">Width (m)</label>
                 <input
                   type="number"
                   step="0.05"
@@ -885,7 +881,7 @@ export function FloorPlanEditor2D({
                       widthM: Number(e.target.value),
                     })
                   }
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                  className="mt-1 w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-[13px] tabular-nums"
                 />
               </div>
             </div>
@@ -893,37 +889,28 @@ export function FloorPlanEditor2D({
         )}
 
         {/* Tour Order Panel */}
-        <div className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-3">
-          <div className="flex items-center gap-2">
-            <Route className="h-4 w-4 text-amber-700" />
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-              Auto-Tour Sequence
-            </h4>
-          </div>
-          <p className="text-[11px] text-slate-500">
-            Phase 2&apos;s 3D camera will fly smoothly through rooms in this exact order.
-          </p>
+        <div className="space-y-3 border-t border-border pt-4">
+          <h4 className="text-[13px] font-semibold text-foreground">Tour order</h4>
 
-          <div className="space-y-1.5">
+          <div className="divide-y divide-border border-y border-border">
             {geometry.tourOrder.map((roomId, idx) => {
               const room = roomMap.get(roomId);
               if (!room) return null;
               return (
                 <div
                   key={`${roomId}-${idx}`}
-                  className="flex items-center gap-2 rounded-lg border border-border bg-surface-muted/50 px-2.5 py-1.5 text-xs"
+                  className="flex items-center gap-2 py-2 text-[13px]"
                 >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">
-                    {idx + 1}
+                  <span className="w-5 text-[12px] tabular-nums text-ink-muted">
+                    {idx + 1}.
                   </span>
-                  <span className="flex-1 truncate font-medium text-slate-800">
-                    {room.label}
-                  </span>
+                  <span className="flex-1 truncate text-foreground">{room.label}</span>
                   <button
                     type="button"
                     disabled={idx === 0}
                     onClick={() => moveTourItem(idx, -1)}
-                    className="rounded p-0.5 text-slate-500 hover:bg-white disabled:opacity-30"
+                    className="rounded p-0.5 text-ink-secondary hover:text-foreground disabled:opacity-30"
+                    aria-label="Move up"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -931,7 +918,8 @@ export function FloorPlanEditor2D({
                     type="button"
                     disabled={idx === geometry.tourOrder.length - 1}
                     onClick={() => moveTourItem(idx, 1)}
-                    className="rounded p-0.5 text-slate-500 hover:bg-white disabled:opacity-30"
+                    className="rounded p-0.5 text-ink-secondary hover:text-foreground disabled:opacity-30"
+                    aria-label="Move down"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
@@ -943,7 +931,8 @@ export function FloorPlanEditor2D({
                         tourOrder: geometry.tourOrder.filter((_, i) => i !== idx),
                       })
                     }
-                    className="rounded p-0.5 text-slate-400 hover:text-rose-600"
+                    className="rounded p-0.5 text-ink-muted hover:text-rose-600"
+                    aria-label="Remove from tour"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -953,29 +942,24 @@ export function FloorPlanEditor2D({
           </div>
 
           {geometry.rooms.some((r) => !geometry.tourOrder.includes(r.id)) && (
-            <div className="pt-1">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                Add room to tour
-              </p>
-              <div className="flex flex-wrap gap-1">
-                {geometry.rooms
-                  .filter((r) => !geometry.tourOrder.includes(r.id))
-                  .map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() =>
-                        onChange({
-                          ...geometry,
-                          tourOrder: [...geometry.tourOrder, r.id],
-                        })
-                      }
-                      className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:border-amber-500 hover:text-amber-700"
-                    >
-                      + {r.label}
-                    </button>
-                  ))}
-              </div>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {geometry.rooms
+                .filter((r) => !geometry.tourOrder.includes(r.id))
+                .map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...geometry,
+                        tourOrder: [...geometry.tourOrder, r.id],
+                      })
+                    }
+                    className="rounded border border-border bg-surface px-2 py-0.5 text-[12px] text-ink-secondary transition hover:border-foreground hover:text-foreground"
+                  >
+                    + {r.label}
+                  </button>
+                ))}
             </div>
           )}
         </div>

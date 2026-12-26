@@ -409,7 +409,7 @@ export function PropertyViewer3D({
   return (
     <div className="space-y-3">
       {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-border bg-white px-3.5 py-2.5 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border pb-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {unitTypes.map((u) => (
             <button
@@ -420,10 +420,10 @@ export function PropertyViewer3D({
                 setTourPlaying(false);
               }}
               className={cn(
-                "rounded-full px-3 py-1.5 text-xs font-semibold transition",
+                "rounded-md border px-3 py-1.5 text-[12px] font-medium transition",
                 activeUnit.id === u.id
-                  ? "bg-slate-900 text-white"
-                  : "bg-surface-muted text-slate-700 hover:bg-slate-200"
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-surface text-ink-secondary hover:text-foreground"
               )}
             >
               {u.bhk} · {u.label}
@@ -432,11 +432,11 @@ export function PropertyViewer3D({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-border bg-surface-muted/70 p-0.5">
+          <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
             {[
               { id: "dollhouse" as const, label: "Dollhouse", icon: Move3d },
-              { id: "walkthrough" as const, label: "Walkthrough", icon: Eye },
-              { id: "autotour" as const, label: "Auto-Tour", icon: Play },
+              { id: "walkthrough" as const, label: "Walk", icon: Eye },
+              { id: "autotour" as const, label: "Tour", icon: Play },
             ].map((m) => {
               const Icon = m.icon;
               const active = mode === m.id;
@@ -451,8 +451,10 @@ export function PropertyViewer3D({
                     if (m.id === "autotour") setTourProgress(0);
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-                    active ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+                    "inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[12px] font-medium transition",
+                    active
+                      ? "bg-foreground text-background"
+                      : "text-ink-secondary hover:text-foreground"
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -466,10 +468,10 @@ export function PropertyViewer3D({
             type="button"
             onClick={() => setIsNight((n) => !n)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition",
+              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[12px] font-medium transition",
               isNight
-                ? "border-indigo-700 bg-slate-900 text-amber-300"
-                : "border-amber-300 bg-amber-50 text-amber-900"
+                ? "border-foreground bg-foreground text-background"
+                : "border-border bg-surface text-foreground hover:border-foreground/40"
             )}
           >
             {isNight ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
@@ -479,7 +481,7 @@ export function PropertyViewer3D({
           <select
             value={theme}
             onChange={(e) => setTheme(e.target.value as InteriorTheme)}
-            className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+            className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-[12px] font-medium text-foreground"
             title="Interior material theme"
           >
             <option value="modern_indian">Modern Indian</option>
@@ -490,8 +492,9 @@ export function PropertyViewer3D({
           <button
             type="button"
             onClick={captureSnapshot}
-            title="Save Snapshot PNG"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:border-amber-500"
+            title="Save snapshot PNG"
+            aria-label="Save snapshot PNG"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-ink-secondary transition hover:border-foreground/40 hover:text-foreground"
           >
             <Camera className="h-4 w-4" />
           </button>
@@ -499,7 +502,7 @@ export function PropertyViewer3D({
       </div>
 
       {/* Main 3D Viewport */}
-      <div className="relative h-[560px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 shadow-lg md:h-[650px]">
+      <div className="relative h-[560px] w-full overflow-hidden rounded-lg border border-border bg-[#111315] md:h-[640px]">
         <CanvasErrorBoundary>
           <Canvas
             shadows="percentage"
@@ -715,35 +718,37 @@ export function PropertyViewer3D({
 
       {/* Export Walkthrough Video Controls */}
       {showExportControls && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-4 shadow-xs md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-3 border-t border-border pt-4 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Video className="h-4.5 w-4.5 text-amber-600" />
-              Dynamic Walkthrough Export
+            <div className="flex items-center gap-2 text-[13px] font-medium text-foreground">
+              <Video className="h-4 w-4 text-ink-secondary" />
+              Export video
             </div>
-            <div className="inline-flex rounded-lg border border-border bg-surface-muted/70 p-0.5 text-xs font-semibold">
+            <div className="inline-flex rounded-md border border-border bg-surface p-0.5 text-[12px] font-medium">
               {(["16:9", "9:16"] as const).map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => setAspectPreset(preset)}
                   className={cn(
-                    "rounded-md px-2.5 py-1",
-                    aspectPreset === preset ? "bg-slate-900 text-white" : "text-slate-600"
+                    "rounded px-2.5 py-1 tabular-nums",
+                    aspectPreset === preset
+                      ? "bg-foreground text-background"
+                      : "text-ink-secondary"
                   )}
                 >
-                  {preset === "16:9" ? "16:9 Landscape" : "9:16 Reel"}
+                  {preset}
                 </button>
               ))}
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-ink-secondary">
               <input
                 type="checkbox"
                 checked={dayNightMidTour}
                 onChange={(e) => setDayNightMidTour(e.target.checked)}
-                className="accent-amber-600"
+                className="accent-[#111315]"
               />
-              Day → Night Mid-Tour
+              Day to night
             </label>
           </div>
 
@@ -752,33 +757,33 @@ export function PropertyViewer3D({
               type="button"
               disabled={isRecording || isUploadingVideo}
               onClick={() => startTour(false)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 py-2 text-[12px] font-medium text-foreground hover:border-foreground/40 disabled:opacity-50"
             >
-              <Play className="h-3.5 w-3.5 text-emerald-600" />
-              Play Dynamic Tour
+              <Play className="h-3.5 w-3.5" />
+              Play tour
             </button>
             {isRecording ? (
               <button
                 type="button"
                 onClick={stopTour}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
+                className="inline-flex items-center gap-1.5 rounded-md bg-rose-600 px-4 py-2 text-[12px] font-medium text-white hover:bg-rose-700"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
-                Stop &amp; Save Video
+                Stop &amp; save
               </button>
             ) : (
               <button
                 type="button"
                 disabled={isUploadingVideo}
                 onClick={() => startTour(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-4 py-2 text-[12px] font-medium text-background hover:opacity-90 disabled:opacity-60"
               >
                 {isUploadingVideo ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Download className="h-3.5 w-3.5" />
                 )}
-                {isUploadingVideo ? "Saving to Cloud..." : "Export Walkthrough Video"}
+                {isUploadingVideo ? "Saving..." : "Record video"}
               </button>
             )}
           </div>
@@ -786,7 +791,7 @@ export function PropertyViewer3D({
       )}
 
       {statusNotice && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900">
+        <div className="rounded-md border border-border bg-surface-muted px-3.5 py-2 text-[12px] text-foreground">
           {statusNotice}
         </div>
       )}

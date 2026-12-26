@@ -8,10 +8,8 @@ import {
   Copy,
   Download,
   ExternalLink,
-  Handshake,
   Loader2,
   MessageCircle,
-  Sparkles,
   Upload,
 } from "lucide-react";
 import type { ChannelPartnerRow, ProjectRow } from "@/types/project";
@@ -53,85 +51,81 @@ export function PartnerPortalClient({ project }: PartnerPortalClientProps) {
       const res = await fetch("/api/partner/kit", { method: "POST", body: fd });
       const json = (await res.json()) as GeneratedKit & { error?: string };
       if (!res.ok || !json.partner) {
-        throw new Error(json.error || "Could not generate partner kit.");
+        throw new Error(json.error || "Could not create partner kit.");
       }
       setKit(json);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate kit.");
+      setError(err instanceof Error ? err.message : "Could not create partner kit.");
     } finally {
       setGenerating(false);
     }
   }
 
   return (
-    <div className="min-h-screen studio-grid-bg">
-      <header className="border-b border-border bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border bg-background">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-4 px-5 sm:px-8">
+          <div className="flex items-center gap-3 min-w-0">
             <Link
               href={`/p/${project.slug}`}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-muted/60 text-slate-700 hover:bg-slate-100"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-ink-secondary transition hover:text-foreground"
+              aria-label="Back to project"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <div>
-              <h1 className="font-display text-xl font-bold text-slate-900">
-                Channel Partner White-Label Portal
+            <div className="min-w-0">
+              <h1 className="truncate text-[16px] font-semibold text-foreground">
+                Partner kit
               </h1>
-              <p className="text-xs text-slate-500">
-                {data.identity.name} · {[data.location.locality, data.location.city].filter(Boolean).join(", ")}
+              <p className="truncate text-[12px] text-ink-secondary">
+                {data.identity.name}
               </p>
             </div>
           </div>
-          <span className="rounded-full bg-emerald-100 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-            Zero-Login Kit
-          </span>
+          <Link
+            href={`/p/${project.slug}`}
+            className="shrink-0 text-[13px] text-ink-secondary transition hover:text-foreground"
+          >
+            View project
+          </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 space-y-8">
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-3xl border border-border bg-white p-6 shadow-xs space-y-5 sm:p-8"
-        >
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-              <Handshake className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-display text-2xl font-bold text-slate-900">
-                Generate Your Co-Branded Sales Kit
-              </h2>
-              <p className="text-sm text-slate-600">
-                Replaces the builder&apos;s direct phone with yours across the microsite, PDF e-brochure, and 5 WhatsApp Status creatives.
-              </p>
-            </div>
+      <main className="mx-auto max-w-4xl space-y-12 px-5 py-12 sm:px-8">
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <h2 className="text-[28px] font-semibold tracking-[-0.02em] text-foreground">
+              White-label sales kit
+            </h2>
+            <p className="mt-1.5 text-[14px] text-ink-secondary">
+              Replaces the builder phone with yours on the microsite, brochure PDF, and 5 WhatsApp status images.
+            </p>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold text-slate-700">Your Name *</label>
+              <label className="text-[13px] font-medium text-foreground">Your name</label>
               <input
                 required
                 value={brokerName}
                 onChange={(e) => setBrokerName(e.target.value)}
-                placeholder="e.g. Rajesh Deshmukh"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-amber-600 focus:outline-none"
+                placeholder="Rajesh Deshmukh"
+                className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-[14px] focus:border-foreground focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Agency Name *</label>
+              <label className="text-[13px] font-medium text-foreground">Agency name</label>
               <input
                 required
                 value={agencyName}
                 onChange={(e) => setAgencyName(e.target.value)}
-                placeholder="e.g. Rajesh Estates"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-amber-600 focus:outline-none"
+                placeholder="Rajesh Estates"
+                className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-[14px] focus:border-foreground focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">
-                WhatsApp / Mobile Number *
+              <label className="text-[13px] font-medium text-foreground">
+                WhatsApp / mobile
               </label>
               <input
                 required
@@ -139,17 +133,17 @@ export function PartnerPortalClient({ project }: PartnerPortalClientProps) {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="98220 55501"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-amber-600 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-[14px] tabular-nums focus:border-foreground focus:outline-none"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">
-                Agency Logo (Optional)
+              <label className="text-[13px] font-medium text-foreground">
+                Agency logo (optional)
               </label>
-              <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-surface-muted/50 px-3.5 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                <Upload className="h-4 w-4 text-slate-500" />
+              <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-border bg-surface px-3 py-2 text-[13px] text-ink-secondary transition hover:border-foreground/40">
+                <Upload className="h-4 w-4 shrink-0" />
                 <span className="truncate">
-                  {logoFile ? logoFile.name : "Upload PNG / JPG logo"}
+                  {logoFile ? logoFile.name : "Upload PNG or JPG"}
                 </span>
                 <input
                   type="file"
@@ -162,36 +156,29 @@ export function PartnerPortalClient({ project }: PartnerPortalClientProps) {
           </div>
 
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800">
+            <p className="rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2 text-[13px] text-rose-800">
               {error}
-            </div>
+            </p>
           )}
 
           <button
             type="submit"
             disabled={generating}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-6 py-3 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-md bg-foreground px-5 py-2.5 text-[14px] font-medium text-background transition hover:opacity-90 disabled:opacity-60"
           >
-            {generating ? (
-              <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
-            ) : (
-              <Sparkles className="h-4 w-4 text-amber-400" />
-            )}
-            {generating
-              ? "Rendering 5 Status Creatives & White-Label Kit..."
-              : "Generate My Partner Kit"}
+            {generating && <Loader2 className="h-4 w-4 animate-spin" />}
+            {generating ? "Creating kit..." : "Create partner kit"}
           </button>
         </form>
 
         {kit && (
-          <div className="space-y-6">
-            {/* Microsite link + Brochure PDF */}
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                  1. Co-Branded Microsite Link
-                </p>
-                <p className="truncate rounded-xl border border-emerald-200 bg-white px-3 py-2 font-mono text-xs text-slate-800">
+          <div className="space-y-10 border-t border-border pt-10">
+            <div className="grid gap-8 md:grid-cols-2">
+              <div className="space-y-3">
+                <h3 className="text-[16px] font-semibold text-foreground">
+                  Microsite link
+                </h3>
+                <p className="truncate rounded-md border border-border bg-surface px-3 py-2 font-mono text-[12px] text-foreground">
                   {kit.micrositeUrl}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -202,80 +189,66 @@ export function PartnerPortalClient({ project }: PartnerPortalClientProps) {
                       setCopied(true);
                       setTimeout(() => setCopied(false), 1800);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-3.5 py-2 text-[13px] font-medium text-background"
                   >
-                    {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copied ? "Copied!" : "Copy Link"}
+                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied ? "Copied" : "Copy link"}
                   </button>
                   <a
                     href={`https://wa.me/?text=${encodeURIComponent(
-                      `Explore *${data.identity.name}* in 3D & download the brochure: ${kit.micrositeUrl}`
+                      `Explore *${data.identity.name}* in 3D: ${kit.micrositeUrl}`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#0f6e56] px-3.5 py-2 text-[13px] font-medium text-white"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" /> Share on WhatsApp
+                    <MessageCircle className="h-3.5 w-3.5" /> Share
                   </a>
                   <a
                     href={kit.micrositeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-900"
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-3 py-2 text-[13px] font-medium text-foreground"
                   >
                     Open <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 flex flex-col justify-between space-y-3">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                    2. White-Labeled E-Brochure PDF
-                  </p>
-                  <p className="mt-1 text-xs text-slate-700">
-                    Builder direct phone is stripped and replaced with{" "}
-                    <strong>{kit.partner.agency_name}</strong> ({kit.partner.phone}) on the back cover &amp; footer.
-                  </p>
-                </div>
+              <div className="space-y-3">
+                <h3 className="text-[16px] font-semibold text-foreground">
+                  Co-branded brochure
+                </h3>
+                <p className="text-[13px] text-ink-secondary">
+                  Shows {kit.partner.agency_name} ({kit.partner.phone}) across the footer and back cover.
+                </p>
                 <a
                   href={kit.brochurePdfUrl}
-                  className="inline-flex w-fit items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                  className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-4 py-2 text-[13px] font-medium text-foreground transition hover:border-foreground"
                 >
-                  <Download className="h-4 w-4" /> Download Co-Branded PDF
+                  <Download className="h-4 w-4" /> Download PDF
                 </a>
               </div>
             </div>
 
-            {/* 5 Status PNGs */}
-            <div className="rounded-2xl border border-border bg-white p-5 shadow-xs space-y-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                  3. 5 Co-Branded WhatsApp Status Creatives (9:16 PNG)
-                </p>
-                <p className="text-xs text-slate-500">
-                  Stamped with your agency name, phone number, and project RERA QR code.
-                </p>
-              </div>
+            <div className="space-y-4">
+              <h3 className="text-[16px] font-semibold text-foreground">
+                WhatsApp status images (9:16)
+              </h3>
               <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
                 {kit.statusImages.map((img) => (
-                  <div
-                    key={img.id}
-                    className="overflow-hidden rounded-2xl border border-border bg-surface-muted/40"
-                  >
+                  <div key={img.id} className="space-y-2">
                     <img
                       src={img.publicUrl}
                       alt={img.label}
-                      className="aspect-[9/16] w-full object-cover"
+                      className="aspect-[9/16] w-full rounded-md border border-border object-cover bg-surface-muted"
                     />
-                    <div className="flex items-center justify-between px-2.5 py-2 text-[11px]">
-                      <span className="truncate font-semibold text-slate-800">
-                        {img.label}
-                      </span>
+                    <div className="flex items-center justify-between gap-2 text-[12px]">
+                      <span className="truncate text-ink-secondary">{img.label}</span>
                       <a
                         href={img.publicUrl}
                         download
-                        className="font-bold text-amber-700 hover:underline"
+                        className="shrink-0 font-medium text-foreground underline underline-offset-4"
                       >
                         PNG
                       </a>
