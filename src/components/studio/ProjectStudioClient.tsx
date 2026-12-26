@@ -18,11 +18,24 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { ApprovalCard } from "@/components/intake/ApprovalCard";
 import { FloorPlanEditor2D } from "@/components/intake/FloorPlanEditor2D";
 import type { PlanGeometry } from "@/types/geometry";
-import type { ProjectData, ProjectDetailBundle, UnitTypeRow } from "@/types/project";
+import type { AssetRow, ProjectData, ProjectDetailBundle, UnitTypeRow } from "@/types/project";
 import { cn, formatLakhs, formatRelativeDate } from "@/lib/utils";
+
+const PropertyViewer3D = dynamic(
+  () => import("@/components/viewer3d/PropertyViewer3D").then((m) => m.PropertyViewer3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[540px] items-center justify-center rounded-3xl border border-border bg-slate-900 text-sm font-medium text-amber-300">
+        Loading pure Three.js architectural engine...
+      </div>
+    ),
+  }
+);
 
 type StudioTab = "overview" | "3d" | "collateral" | "social" | "leads";
 type ReviewSubTab = "details" | "floorplan";
@@ -38,7 +51,7 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
   );
   const [unitTypes, setUnitTypes] = useState<UnitTypeRow[]>(initialBundle.unitTypes);
   const [leads] = useState(initialBundle.leads);
-  const [assets] = useState(initialBundle.assets);
+  const [assets, setAssets] = useState<AssetRow[]>(initialBundle.assets);
 
   const [isReviewMode, setIsReviewMode] = useState(project.status !== "ready");
   const [reviewSubTab, setReviewSubTab] = useState<ReviewSubTab>("details");
@@ -168,7 +181,7 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
 
   const tabs: Array<{ id: StudioTab; label: string; icon: React.ElementType; badge?: string }> = [
     { id: "overview", label: "Overview & Intake", icon: ClipboardCheck },
-    { id: "3d", label: "3D Studio", icon: Box, badge: "Phase 2" },
+    { id: "3d", label: "3D Studio", icon: Box },
     { id: "collateral", label: "Collateral & CP Kit", icon: FileSpreadsheet, badge: "Phase 3" },
     { id: "social", label: "Social & Copy Bank", icon: Megaphone },
     { id: "leads", label: `Leads (${leads.length})`, icon: Users },
@@ -565,14 +578,54 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
             </div>
           </div>
         ) : studioTab === "3d" ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-            <Box className="mx-auto h-10 w-10 text-amber-600" />
-            <h2 className="mt-3 font-display text-2xl font-bold text-slate-900">
-              3D Viewer &amp; Dynamic Walkthrough Ready for Phase 2
-            </h2>
-            <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">
-              {unitTypes.length} canonical <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">PlanGeometry</code> unit{unitTypes.length === 1 ? "" : "s"} are verified and saved in Supabase — ready for pure Three.js wall extrusion, procedural furniture, Day/Night lighting, and auto-camera tour export.
-            </p>
+          <div className="space-y-6">
+            <PropertyViewer3D
+              projectId={project.id}
+              projectName={projectData.identity.name || project.name}
+              reraNumber={projectData.identity.reraNumber || undefined}
+              startingPriceLakhs={projectData.pricingRules.startingPriceLakhs}
+              initialTheme={projectData.identity.interiorTheme}
+              unitTypes={unitTypes}
+              showExportControls
+              onVideoSaved={(asset) => setAssets((prev) => [asset, ...prev])}
+            />
+
+            {/* Saved Walkthrough Video Assets */}
+            {assets.some((a) => a.category === "walkthrough_video") && (
+              <div className="rounded-2xl border border-border bg-white p-5 shadow-xs space-y-3">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800">
+                  Saved Walkthrough Videos
+                </h3>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {assets
+                    .filter((a) => a.category === "walkthrough_video" && a.public_url)
+                    .map((vid) => (
+                      <div
+                        key={vid.id}
+                        className="overflow-hidden rounded-xl border border-border bg-surface-muted/40"
+                      >
+                        <video
+                          controls
+                          src={vid.public_url!}
+                          className="max-h-[280px] w-full bg-black object-contain"
+                        />
+                        <div className="flex items-center justify-between px-3 py-2 text-xs">
+                          <span className="font-semibold text-slate-800">
+                            {vid.label || "Walkthrough Video"}
+                          </span>
+                          <a
+                            href={vid.public_url!}
+                            download
+                            className="font-semibold text-amber-700 hover:underline"
+                          >
+                            Download
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : studioTab === "collateral" ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
