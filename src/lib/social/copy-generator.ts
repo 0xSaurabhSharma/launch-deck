@@ -1,5 +1,5 @@
-import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
+import { COPY_MODELS, generateJsonWithGeminiFallback } from "@/lib/extraction/gemini-extract";
 import { CopyBankSchema } from "@/lib/extraction/schemas";
 import { formatLakhs, stripEnvComment } from "@/lib/utils";
 import type { ProjectData } from "@/types/project";
@@ -90,12 +90,11 @@ export async function generateCopyBank(
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
     const schema = z.toJSONSchema(CopyBankSchema) as Record<string, unknown>;
     delete schema.$schema;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+    const { data } = await generateJsonWithGeminiFallback({
+      models: COPY_MODELS,
       contents: [
         {
           text: [
@@ -121,16 +120,13 @@ export async function generateCopyBank(
           ].join("\n"),
         },
       ],
-      config: {
-        responseMimeType: "application/json",
-        responseJsonSchema: schema,
-        temperature: 0.6,
-      },
+      jsonSchema: schema,
+      temperature: 0.6,
+      timeoutMs: 20000,
+      validate: (raw) => CopyBankSchema.parse(raw),
     });
 
-    if (!response.text) throw new Error("Empty copy bank response");
-    const parsed = CopyBankSchema.parse(JSON.parse(response.text));
-    return { copyBank: parsed, source: "gemini" };
+    return { copyBank: data, source: "gemini" };
   } catch {
     return { copyBank: buildDeterministicCopyBank(project), source: "fallback" };
   }

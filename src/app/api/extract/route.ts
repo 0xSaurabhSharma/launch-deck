@@ -170,24 +170,28 @@ export async function POST(req: NextRequest) {
       processGroup(voiceFiles, "voice_note", "raw_upload"),
     ]);
 
-    // 3. Call Gemini Call A (ProjectData + unit metadata) and Call B (Floor Plan Geometry) in parallel
-    const projectExtractionPromise = extractProjectDataWithGemini({
+    // 3. Run Call A (ProjectData) then Call B (Floor Plan Geometry) sequentially
+    // to avoid bursting RPM/TPM simultaneously and to reuse model cooldown state.
+    const { modelUsed: projectModelUsed, ...extracted } = await extractProjectDataWithGemini({
       files: inlineParts,
       mapsUrl,
       extraText,
     });
 
-    const geometryPromises = uploadedFloorPlans.map((fp, idx) =>
-      extractPlanGeometryWithGemini({
+    const geometries: Array<
+      Awaited<ReturnType<typeof extractPlanGeometryWithGemini>> & {
+        sourcePlanUrl: string;
+        fileName: string;
+      }
+    > = [];
+    for (let idx = 0; idx < uploadedFloorPlans.length; idx++) {
+      const fp = uploadedFloorPlans[idx];
+      const res = await extractPlanGeometryWithGemini({
         floorPlanFile: fp.part,
         unitLabelHint: `Unit Plan ${idx + 1} (${fp.part.name.replace(/\.[^.]+$/, "")})`,
-      }).then((res) => ({ ...res, sourcePlanUrl: fp.publicUrl, fileName: fp.part.name }))
-    );
-
-    const [extracted, geometries] = await Promise.all([
-      projectExtractionPromise,
-      Promise.all(geometryPromises),
-    ]);
+      });
+      geometries.push({ ...res, sourcePlanUrl: fp.publicUrl, fileName: fp.part.name });
+    }
 
     // 4. Enrich location via Google Maps Places / Distance Matrix (or graceful fallback)
     const enrichedLocation = await enrichLocationWithLandmarks({
@@ -202,6 +206,7 @@ export async function POST(req: NextRequest) {
     }
 
     const extraNotes = [
+      `Project details extracted via ${projectModelUsed}.`,
       enrichedLocation.note,
       ...geometries.map((g) => g.note),
     ];

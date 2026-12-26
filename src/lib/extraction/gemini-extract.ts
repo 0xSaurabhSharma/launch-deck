@@ -578,13 +578,140 @@ export function compileAnnotatedPlanToGeometry(raw: AnnotatedFloorPlan): PlanGeo
   };
 }
 
+const modelCooldownUntil = new Map<string, number>();
+
+export const PROJECT_DATA_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-4-hydrogen",
+] as const;
+
+export const FLOOR_PLAN_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash",
+  "gemini-3.1-flash-lite",
+  "gemini-4-hydrogen",
+] as const;
+
+export const COPY_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-4-hydrogen",
+] as const;
+
+function classifyGeminiCooldownMs(err: unknown): {
+  cooldownMs: number;
+  kind: "quota" | "unavailable" | "deprecated" | "timeout" | "other";
+} {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  if (msg.includes("404") || msg.includes("no longer available") || msg.includes("not found")) {
+    return { cooldownMs: 60 * 60 * 1000, kind: "deprecated" };
+  }
+  if (
+    msg.includes("429") ||
+    msg.includes("resource_exhausted") ||
+    msg.includes("rate limit") ||
+    msg.includes("quota")
+  ) {
+    return { cooldownMs: 90 * 1000, kind: "quota" };
+  }
+  if (msg.includes("503") || msg.includes("unavailable") || msg.includes("high demand")) {
+    return { cooldownMs: 45 * 1000, kind: "unavailable" };
+  }
+  if (msg.includes("aborted") || msg.includes("timeout")) {
+    return { cooldownMs: 45 * 1000, kind: "timeout" };
+  }
+  return { cooldownMs: 0, kind: "other" };
+}
+
+function getOrderedCandidateModels(models: readonly string[]): string[] {
+  const now = Date.now();
+  const ready = models.filter((m) => (modelCooldownUntil.get(m) ?? 0) <= now);
+  if (ready.length > 0) return ready;
+  // Every model is temporarily cooling down — retry the one expiring soonest.
+  return [...models]
+    .sort((a, b) => (modelCooldownUntil.get(a) ?? 0) - (modelCooldownUntil.get(b) ?? 0))
+    .slice(0, 2);
+}
+
+/**
+ * Shared Gemini runner with per-model fallback, timeout protection, and transient
+ * cooldown tracking so a single 429/503/timeout never stalls or fails extraction.
+ */
+export async function generateJsonWithGeminiFallback<T>(params: {
+  models: readonly string[];
+  contents: Parameters<GoogleGenAI["models"]["generateContent"]>[0]["contents"];
+  jsonSchema: Record<string, unknown>;
+  temperature?: number;
+  timeoutMs?: number;
+  validate?: (parsed: unknown) => T;
+}): Promise<{ data: T; modelUsed: string; errors: string[]; allTransientErrors: boolean }> {
+  const ai = getGeminiClient();
+  const candidates = getOrderedCandidateModels(params.models);
+  const timeoutMs = params.timeoutMs ?? 25000;
+  const errors: string[] = [];
+  let nonTransientCount = 0;
+
+  for (const model of candidates) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: params.contents,
+        config: {
+          abortSignal: AbortSignal.timeout(timeoutMs),
+          responseMimeType: "application/json",
+          responseJsonSchema: params.jsonSchema,
+          temperature: params.temperature ?? 0.1,
+        },
+      });
+
+      if (!response.text) {
+        errors.push(`${model}: empty response`);
+        nonTransientCount++;
+        continue;
+      }
+
+      const rawJson = JSON.parse(response.text) as unknown;
+      const data = params.validate ? params.validate(rawJson) : (rawJson as T);
+      return {
+        data,
+        modelUsed: model,
+        errors,
+        allTransientErrors: false,
+      };
+    } catch (err) {
+      const info = classifyGeminiCooldownMs(err);
+      if (info.cooldownMs > 0) {
+        modelCooldownUntil.set(model, Date.now() + info.cooldownMs);
+      } else {
+        nonTransientCount++;
+      }
+      const brief = (err instanceof Error ? err.message : String(err)).replace(/\s+/g, " ").slice(0, 140);
+      errors.push(`${model} (${info.kind}): ${brief}`);
+    }
+  }
+
+  return Promise.reject(
+    Object.assign(
+      new Error(`All Gemini models failed: ${errors.join(" | ")}`),
+      { allTransientErrors: nonTransientCount === 0, modelErrors: errors }
+    )
+  );
+}
+
 export async function extractProjectDataWithGemini(input: {
   files: UploadedInlinePart[];
   mapsUrl?: string;
   extraText?: string;
-}): Promise<ProjectExtractionResult> {
-  const ai = getGeminiClient();
-
+}): Promise<ProjectExtractionResult & { modelUsed: string }> {
   const contentParts: Array<
     { inlineData: { data: string; mimeType: string } } | { text: string }
   > = [];
@@ -630,25 +757,22 @@ export async function extractProjectDataWithGemini(input: {
       .join("\n"),
   });
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3.8-flash",
+  const { data, modelUsed } = await generateJsonWithGeminiFallback({
+    models: PROJECT_DATA_MODELS,
     contents: contentParts,
-    config: {
-      responseMimeType: "application/json",
-      responseJsonSchema: toJsonSchemaClean(ProjectExtractionSchema),
-      temperature: 0.1,
-    },
+    jsonSchema: toJsonSchemaClean(ProjectExtractionSchema),
+    temperature: 0.1,
+    timeoutMs: 25000,
+    validate: (raw) => ProjectExtractionSchema.parse(raw),
   });
 
-  if (!response.text) throw new Error("Gemini returned empty response for project extraction.");
-  return ProjectExtractionSchema.parse(JSON.parse(response.text));
+  return { ...data, modelUsed };
 }
 
 export async function extractPlanGeometryWithGemini(input: {
   floorPlanFile: UploadedInlinePart;
   unitLabelHint?: string;
 }): Promise<{ geometry: PlanGeometry; note: string; modelUsed: string }> {
-  const ai = getGeminiClient();
   const mimeType = normalizeDocMime(input.floorPlanFile.mimeType, input.floorPlanFile.name);
   const inlinePart = {
     inlineData: {
@@ -657,98 +781,85 @@ export async function extractPlanGeometryWithGemini(input: {
     },
   };
 
-  // Try newest high-accuracy multimodal vision models first with fallback on 503/capacity spikes
-  const modelOrder = [
-    "gemini-3.8-flash",
-    "gemini-3.6-flash",
-    "gemini-3.5-flash",
-    "gemini-2.5-pro",
-    "gemini-2.5-flash",
-  ];
-  let lastError = "";
+  const stage1Prompt = [
+    `You are a precision architectural CAD digitizer. Read EVERY single annotated room, bathroom, closet, balcony, lanai, hallway, gallery, study, theater, game room, kitchen, foyer, and open space printed on this floor plan (${input.floorPlanFile.name}).`,
+    input.unitLabelHint ? `Unit label hint: ${input.unitLabelHint}` : "",
+    "",
+    "CRITICAL ACCURACY INSTRUCTIONS (DO NOT SKIP ANY ROOM):",
+    "1. Scan the image systematically LEFT-TO-RIGHT, TOP-TO-BOTTOM and list EVERY labeled enclosed space (ignore blank dashed exterior roof overhangs outside walls).",
+    "2. For each room, give its exact printed label (e.g., 'Lanai', 'Billiard/Game Room', 'Theater Room', 'Wet Bar', 'Study', 'Gallery', 'Guest #1', 'Guest #2', 'Guest #3', 'Bath 1', 'Bath 2', 'Bath 3', 'Powder', 'Guest Balcony', 'Balcony', 'Hall', 'Storage', 'Master Bed', 'Kitchen', etc.).",
+    "3. Map every room to its best RoomType enum: ENTRY, LIVING (use for Living/Game/Theater/Wet Bar/Lounge), DINING, KITCHEN, MASTER_BED, BEDROOM (use for Guest #1/2/3, Study), BATHROOM (use for Bath/Powder/W.I.C.), BALCONY (use for Balcony/Lanai/Terrace), HALLWAY (use for Hall/Gallery/Passage/Storage/Open To Below/Elev), POOJA.",
+    "4. Give accurate `box: [xmin, ymin, xmax, ymax]` in 0..1000 normalized image coordinates matching each room's yellow/interior walls EXACTLY so touching rooms touch edge-to-edge!",
+    "5. Calculate `estimatedWidthM` and `estimatedDepthM` from the printed dimensions (1 ft = 0.3048 m). For example, if the left wing room is 22'-4\" wide (~6.8m) and spans ~230/1000 of the plan width, the total width is ~29.5m.",
+    "6. Calculate `printedAreaSqFt` if dimensions like `13'-8\" x 20'-0\"` are printed (13.67 * 20 = 273 sq.ft).",
+    "7. In `connections[]`, list every visible door, arch, balcony_slider, and window between rooms (fromRoomId -> toRoomId) or to exterior (toRoomId: null, exteriorSide: 'N'|'S'|'E'|'W').",
+    "8. Double-check you captured ALL labeled rooms — a 2-3 BHK plan has 6-12 rooms; a large villa/estate floor plan has 12-22+ rooms!",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
-  for (const model of modelOrder) {
+  let lastError = "";
+  let sawUnderThreeRooms = false;
+
+  try {
+    const result = await generateJsonWithGeminiFallback({
+      models: FLOOR_PLAN_MODELS,
+      contents: [inlinePart, { text: stage1Prompt }],
+      jsonSchema: toJsonSchemaClean(AnnotatedFloorPlanSchema),
+      temperature: 0.1,
+      timeoutMs: 28000,
+      validate: (raw) => {
+        const annotated = AnnotatedFloorPlanSchema.parse(raw);
+        if (annotated.rooms.length < 3) {
+          sawUnderThreeRooms = true;
+          throw new Error(`only detected ${annotated.rooms.length} room(s)`);
+        }
+        return annotated;
+      },
+    });
+
+    const geometry = compileAnnotatedPlanToGeometry(result.data);
+    return {
+      geometry,
+      modelUsed: result.modelUsed,
+      note: `Digitized ${geometry.rooms.length} rooms, ${geometry.walls.length} walls, and ${geometry.openings.length} openings from ${input.floorPlanFile.name} via ${result.modelUsed}.`,
+    };
+  } catch (err) {
+    lastError = err instanceof Error ? err.message : String(err);
+  }
+
+  // Only run a direct PlanGeometrySchema pass if models responded but under-segmented rooms
+  // (avoids wasting extra quota when all models returned 429/503).
+  if (sawUnderThreeRooms) {
     try {
-      const response = await ai.models.generateContent({
-        model,
+      const direct = await generateJsonWithGeminiFallback({
+        models: ["gemini-2.5-flash", "gemini-3.5-flash-lite"],
         contents: [
           inlinePart,
           {
-            text: [
-              `You are a precision architectural CAD digitizer. Read EVERY single annotated room, bathroom, closet, balcony, lanai, hallway, gallery, study, theater, game room, kitchen, foyer, and open space printed on this floor plan (${input.floorPlanFile.name}).`,
-              input.unitLabelHint ? `Unit label hint: ${input.unitLabelHint}` : "",
-              "",
-              "CRITICAL ACCURACY INSTRUCTIONS (DO NOT SKIP ANY ROOM):",
-              "1. Scan the image systematically LEFT-TO-RIGHT, TOP-TO-BOTTOM and list EVERY labeled enclosed space (ignore blank dashed exterior roof overhangs outside walls).",
-              "2. For each room, give its exact printed label (e.g., 'Lanai', 'Billiard/Game Room', 'Theater Room', 'Wet Bar', 'Study', 'Gallery', 'Guest #1', 'Guest #2', 'Guest #3', 'Bath 1', 'Bath 2', 'Bath 3', 'Powder', 'Guest Balcony', 'Balcony', 'Hall', 'Storage', 'Master Bed', 'Kitchen', etc.).",
-              "3. Map every room to its best RoomType enum: ENTRY, LIVING (use for Living/Game/Theater/Wet Bar/Lounge), DINING, KITCHEN, MASTER_BED, BEDROOM (use for Guest #1/2/3, Study), BATHROOM (use for Bath/Powder/W.I.C.), BALCONY (use for Balcony/Lanai/Terrace), HALLWAY (use for Hall/Gallery/Passage/Storage/Open To Below/Elev), POOJA.",
-              "4. Give accurate `box: [xmin, ymin, xmax, ymax]` in 0..1000 normalized image coordinates matching each room's yellow/interior walls EXACTLY so touching rooms touch edge-to-edge!",
-              "5. Calculate `estimatedWidthM` and `estimatedDepthM` from the printed dimensions (1 ft = 0.3048 m). For example, if the left wing room is 22'-4\" wide (~6.8m) and spans ~230/1000 of the plan width, the total width is ~29.5m.",
-              "6. Calculate `printedAreaSqFt` if dimensions like `13'-8\" x 20'-0\"` are printed (13.67 * 20 = 273 sq.ft).",
-              "7. In `connections[]`, list every visible door, arch, balcony_slider, and window between rooms (fromRoomId -> toRoomId) or to exterior (toRoomId: null, exteriorSide: 'N'|'S'|'E'|'W').",
-              "8. Double-check you captured ALL labeled rooms — a 2-3 BHK plan has 6-12 rooms; a large villa/estate floor plan has 12-22+ rooms!",
-            ]
-              .filter(Boolean)
-              .join("\n"),
+            text: `Convert ALL rooms, walls, doors, arches, and windows from ${input.floorPlanFile.name} into metric PlanGeometry JSON (1 ft = 0.3048 m). Keep walls horizontal/vertical and capture EVERY labeled room.`,
           },
         ],
-        config: {
-          responseMimeType: "application/json",
-          responseJsonSchema: toJsonSchemaClean(AnnotatedFloorPlanSchema),
-          temperature: 0.1,
+        jsonSchema: toJsonSchemaClean(PlanGeometrySchema),
+        temperature: 0.1,
+        timeoutMs: 25000,
+        validate: (raw) => {
+          const parsed = PlanGeometrySchema.parse(raw);
+          if (parsed.rooms.length < 3) {
+            throw new Error(`direct fallback detected ${parsed.rooms.length} room(s)`);
+          }
+          return parsed;
         },
       });
 
-      if (!response.text) {
-        lastError = `${model} returned empty text`;
-        continue;
-      }
-
-      const annotated = AnnotatedFloorPlanSchema.parse(JSON.parse(response.text));
-      if (annotated.rooms.length < 3) {
-        lastError = `${model} only detected ${annotated.rooms.length} room(s)`;
-        continue;
-      }
-
-      const geometry = compileAnnotatedPlanToGeometry(annotated);
       return {
-        geometry,
-        modelUsed: model,
-        note: `Digitized ${geometry.rooms.length} rooms, ${geometry.walls.length} walls, and ${geometry.openings.length} openings from ${input.floorPlanFile.name} via ${model} (2-stage CAD compiler).`,
+        geometry: normalizePlanGeometry(direct.data),
+        modelUsed: `${direct.modelUsed}-direct`,
+        note: `Extracted ${direct.data.rooms.length} rooms from ${input.floorPlanFile.name} via ${direct.modelUsed} (direct fallback).`,
       };
     } catch (err) {
-      lastError = `${model}: ${err instanceof Error ? err.message : String(err)}`;
+      lastError = `${lastError}; direct: ${err instanceof Error ? err.message : String(err)}`;
     }
-  }
-
-  // Last-resort direct PlanGeometry schema attempt before falling back
-  try {
-    const res = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [
-        inlinePart,
-        {
-          text: `Convert ALL rooms, walls, doors, arches, and windows from ${input.floorPlanFile.name} into metric PlanGeometry JSON (1 ft = 0.3048 m). Keep walls horizontal/vertical and capture EVERY labeled room.`,
-        },
-      ],
-      config: {
-        responseMimeType: "application/json",
-        responseJsonSchema: toJsonSchemaClean(PlanGeometrySchema),
-        temperature: 0.1,
-      },
-    });
-    if (res.text) {
-      const parsed = PlanGeometrySchema.parse(JSON.parse(res.text));
-      if (parsed.rooms.length >= 3) {
-        return {
-          geometry: normalizePlanGeometry(parsed),
-          modelUsed: "gemini-2.5-flash-direct",
-          note: `Extracted ${parsed.rooms.length} rooms from ${input.floorPlanFile.name} (direct fallback).`,
-        };
-      }
-    }
-  } catch (err) {
-    lastError = `${lastError}; direct: ${err instanceof Error ? err.message : String(err)}`;
   }
 
   return {
@@ -757,6 +868,6 @@ export async function extractPlanGeometryWithGemini(input: {
       unitLabel: input.unitLabelHint || EMERALD_2BHK_PLAN.unitLabel,
     },
     modelUsed: "template-fallback",
-    note: `Auto-extraction failed (${lastError}). Loaded editable starter template — use 2D Editor or Retry Extract.`,
+    note: `Auto-extraction failed (${lastError.slice(0, 260)}). Loaded editable starter template — use 2D Editor or Re-extract plan.`,
   };
 }
