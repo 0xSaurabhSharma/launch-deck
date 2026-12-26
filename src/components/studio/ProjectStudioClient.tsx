@@ -26,6 +26,7 @@ import {
 import dynamic from "next/dynamic";
 import { ApprovalCard } from "@/components/intake/ApprovalCard";
 import { FloorPlanEditor2D } from "@/components/intake/FloorPlanEditor2D";
+import { SocialStudio } from "@/components/social/SocialStudio";
 import type { PlanGeometry } from "@/types/geometry";
 import type { AssetRow, ProjectData, ProjectDetailBundle, UnitTypeRow } from "@/types/project";
 import { cn, formatLakhs, formatRelativeDate } from "@/lib/utils";
@@ -190,7 +191,7 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
     { id: "overview", label: "Overview & Intake", icon: ClipboardCheck },
     { id: "3d", label: "3D Studio", icon: Box },
     { id: "collateral", label: "Collateral & CP Kit", icon: FileSpreadsheet },
-    { id: "social", label: "Social & Copy Bank", icon: Megaphone },
+    { id: "social", label: "Social & Reels Kit", icon: Megaphone },
     { id: "leads", label: `Leads (${leads.length})`, icon: Users },
   ];
 
@@ -791,105 +792,12 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
             </div>
           </div>
         ) : studioTab === "social" ? (
-          <div className="space-y-6">
-            <div className="rounded-2xl border border-border bg-white p-5 shadow-xs">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">
-                Generated Launch Copy Bank
-              </h2>
-              <p className="mt-2 rounded-xl bg-surface-muted/70 p-3 text-sm text-slate-800">
-                {projectData.copyBank.shortPitch || "Approve the project to generate copy bank."}
-              </p>
-            </div>
-
-            {projectData.copyBank.adAngles.length > 0 && (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {projectData.copyBank.adAngles.map((a, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
-                        {a.badgeText}
-                      </span>
-                      <span className="text-[10px] font-semibold text-slate-400">
-                        {a.angleName}
-                      </span>
-                    </div>
-                    <h3 className="font-display text-lg font-bold text-slate-900">
-                      {a.headline}
-                    </h3>
-                    <p className="text-xs text-slate-600">{a.subheadline}</p>
-                    <p className="text-xs font-semibold text-emerald-700">CTA: {a.cta}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="grid gap-4 lg:grid-cols-3">
-              {(["hinglish", "marathi", "english"] as const).map((lang) => {
-                const script = projectData.copyBank.reelScripts[lang];
-                if (!script) return null;
-                return (
-                  <div
-                    key={lang}
-                    className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                        Reel Script · {lang}
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => copyText(`reel_${lang}`, script)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        {copiedKey === `reel_${lang}` ? (
-                          <Check className="h-3 w-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                        Copy
-                      </button>
-                    </div>
-                    <p className="text-xs leading-relaxed text-slate-700">{script}</p>
-                  </div>
-                );
-              })}
-            </div>
-
-            {projectData.copyBank.whatsappTemplates.length > 0 && (
-              <div className="grid gap-4 md:grid-cols-2">
-                {projectData.copyBank.whatsappTemplates.map((tpl, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-2xl border border-border bg-white p-4 shadow-xs space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                        WhatsApp · {tpl.title}
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => copyText(`wa_${idx}`, tpl.body)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        {copiedKey === `wa_${idx}` ? (
-                          <Check className="h-3 w-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                        Copy
-                      </button>
-                    </div>
-                    <pre className="whitespace-pre-wrap rounded-xl bg-surface-muted/70 p-3 font-sans text-xs text-slate-700">
-                      {tpl.body}
-                    </pre>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <SocialStudio
+            project={project}
+            unitTypes={unitTypes}
+            assets={assets}
+            onAssetsAdded={(newOnes) => setAssets((prev) => [...newOnes, ...prev])}
+          />
         ) : (
           <div className="rounded-2xl border border-border bg-white shadow-xs overflow-hidden">
             <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
