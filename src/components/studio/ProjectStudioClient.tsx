@@ -12,15 +12,22 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
+  FileText,
+  FolderOpen,
   Globe,
   Handshake,
+  Image as ImageIcon,
   Layers,
   Loader2,
   MapPin,
   Megaphone,
+  Mic,
   RefreshCw,
   Save,
   Sparkles,
+  Star,
+  Trash2,
+  Upload,
   Users,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -43,7 +50,7 @@ const PropertyViewer3D = dynamic(
   }
 );
 
-type StudioTab = "overview" | "3d" | "collateral" | "social" | "leads";
+type StudioTab = "overview" | "3d" | "collateral" | "social" | "uploads" | "leads";
 type ReviewSubTab = "details" | "floorplan";
 
 interface ProjectStudioClientProps {
@@ -70,6 +77,8 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
 
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isSavingPlan, setIsSavingPlan] = useState(false);
+  const [isReExtracting, setIsReExtracting] = useState(false);
+  const [isUploadingGallery, setIsUploadingGallery] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -139,6 +148,99 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
     }
   }
 
+  async function handleReExtractActivePlan() {
+    if (!activeUnit?.source_plan_url) return;
+    setIsReExtracting(true);
+    try {
+      const res = await fetch(
+        `/api/projects/${project.id}/unit-types/${activeUnit.id}/re-extract`,
+        { method: "POST" }
+      );
+      const json = (await res.json()) as {
+        unitType?: UnitTypeRow;
+        note?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.unitType) throw new Error(json.error || "Re-extraction failed");
+      handleUpdateUnitLocal(activeUnit.id, {
+        ...json.unitType,
+        plan_geometry: json.unitType.plan_geometry,
+      });
+      showToast("ok", json.note || "Re-extracted floor plan cleanly.");
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Could not re-extract plan");
+    } finally {
+      setIsReExtracting(false);
+    }
+  }
+
+  async function handleUploadGallery(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setIsUploadingGallery(true);
+    try {
+      const fd = new FormData();
+      Array.from(files).forEach((f) => fd.append("photos", f));
+      const res = await fetch(`/api/projects/${project.id}/assets/gallery`, {
+        method: "POST",
+        body: fd,
+      });
+      const json = (await res.json()) as {
+        project?: typeof project;
+        assets?: AssetRow[];
+        error?: string;
+      };
+      if (!res.ok || !json.project) throw new Error(json.error || "Upload failed");
+      setProject(json.project);
+      setProjectData(json.project.project_data);
+      if (json.assets) setAssets((prev) => [...json.assets!, ...prev]);
+      showToast("ok", `Uploaded ${files.length} property photo(s) to Gallery.`);
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setIsUploadingGallery(false);
+    }
+  }
+
+  async function handleSetHeroPhoto(url: string) {
+    try {
+      const res = await fetch(`/api/projects/${project.id}/assets/gallery`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ heroImageUrl: url }),
+      });
+      const json = (await res.json()) as { project?: typeof project; error?: string };
+      if (!res.ok || !json.project) throw new Error(json.error || "Update failed");
+      setProject(json.project);
+      setProjectData(json.project.project_data);
+      showToast("ok", "Updated Hero cover image for Brochure, Microsite & Ads.");
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Failed to update hero");
+    }
+  }
+
+  async function handleRemoveGalleryPhoto(url: string) {
+    try {
+      const res = await fetch(
+        `/api/projects/${project.id}/assets/gallery?url=${encodeURIComponent(url)}`,
+        { method: "DELETE" }
+      );
+      const json = (await res.json()) as {
+        project?: typeof project;
+        removedAssetId?: string | null;
+        error?: string;
+      };
+      if (!res.ok || !json.project) throw new Error(json.error || "Delete failed");
+      setProject(json.project);
+      setProjectData(json.project.project_data);
+      if (json.removedAssetId) {
+        setAssets((prev) => prev.filter((a) => a.id !== json.removedAssetId));
+      }
+      showToast("ok", "Removed photo from Gallery.");
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Failed to remove photo");
+    }
+  }
+
   async function handleApprove() {
     setIsApproving(true);
     try {
@@ -192,6 +294,7 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
     { id: "3d", label: "3D Studio", icon: Box },
     { id: "collateral", label: "Collateral & CP Kit", icon: FileSpreadsheet },
     { id: "social", label: "Social & Reels Kit", icon: Megaphone },
+    { id: "uploads", label: `Uploads & Gallery (${assets.length})`, icon: FolderOpen },
     { id: "leads", label: `Leads (${leads.length})`, icon: Users },
   ];
 
@@ -422,6 +525,8 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
                   }
                   onSave={handleSaveActivePlan}
                   isSaving={isSavingPlan}
+                  onReExtract={handleReExtractActivePlan}
+                  isReExtracting={isReExtracting}
                 />
               ) : (
                 <div className="rounded-2xl border border-border bg-white p-10 text-center text-sm text-slate-500">
@@ -793,11 +898,205 @@ export function ProjectStudioClient({ initialBundle }: ProjectStudioClientProps)
           </div>
         ) : studioTab === "social" ? (
           <SocialStudio
-            project={project}
+            project={{ ...project, project_data: projectData }}
             unitTypes={unitTypes}
             assets={assets}
             onAssetsAdded={(newOnes) => setAssets((prev) => [...newOnes, ...prev])}
+            onProjectUpdated={(updated) => {
+              setProject(updated);
+              setProjectData(updated.project_data);
+            }}
+            onAssetRemoved={(assetId) =>
+              setAssets((prev) => prev.filter((a) => a.id !== assetId))
+            }
           />
+        ) : studioTab === "uploads" ? (
+          <div className="space-y-6">
+            {/* Property Photos Gallery Manager */}
+            <section className="rounded-3xl border border-border bg-white p-6 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-slate-900">
+                    Property Photo Gallery ({projectData.media.galleryUrls.length})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Upload your real exterior, living, bedroom, kitchen &amp; amenity photos here. They automatically power your Microsite, Brochure PDF, Static Ads &amp; Remotion Reels.
+                  </p>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400">
+                  {isUploadingGallery ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Upload className="h-4 w-4" />
+                  )}
+                  {isUploadingGallery ? "Uploading..." : "Upload Property Photos"}
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    className="hidden"
+                    disabled={isUploadingGallery}
+                    onChange={(e) => {
+                      void handleUploadGallery(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+
+              {projectData.media.galleryUrls.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-surface-muted/40 p-10 text-center text-xs text-slate-500">
+                  No gallery photos uploaded yet. Click <strong>Upload Property Photos</strong> to add real project images.
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                  {projectData.media.galleryUrls.map((url, idx) => {
+                    const isHero = projectData.media.heroImageUrl === url;
+                    return (
+                      <div
+                        key={url}
+                        className="overflow-hidden rounded-2xl border border-border bg-white shadow-xs"
+                      >
+                        <div className="relative aspect-[16/10] bg-slate-900">
+                          <img src={url} alt={`Gallery ${idx + 1}`} className="h-full w-full object-cover" />
+                          {isHero && (
+                            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-slate-950">
+                              <Star className="h-3 w-3 fill-current" /> HERO
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between px-3 py-2 text-[11px]">
+                          {isHero ? (
+                            <span className="font-semibold text-amber-700">Cover Image</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void handleSetHeroPhoto(url)}
+                              className="font-semibold text-slate-700 hover:text-amber-700"
+                            >
+                              Set as Hero
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveGalleryPhoto(url)}
+                            className="text-slate-400 hover:text-rose-600"
+                            title="Delete photo"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* All Project Uploads & Generated Files Inspector */}
+            <section className="rounded-3xl border border-border bg-white p-6 shadow-xs space-y-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold text-slate-900">
+                  All Uploaded &amp; Generated Files ({assets.length})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Inspect every floor plan, brochure PDF, voice note, logo, photo, ad PNG, voiceover WAV &amp; rendered Reel stored for this project.
+                </p>
+              </div>
+
+              {assets.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-surface-muted/40 p-10 text-center text-xs text-slate-500">
+                  No files stored for this project yet.
+                </div>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {assets.map((asset) => {
+                    const meta = (asset.metadata ?? {}) as {
+                      mimeType?: string;
+                      sizeBytes?: number;
+                      role?: string;
+                      speakerUsed?: string;
+                      modelUsed?: string;
+                    };
+                    const url = asset.public_url || "";
+                    const isImage =
+                      asset.category === "site_photo" ||
+                      asset.category === "logo" ||
+                      asset.category === "ad_png" ||
+                      (meta.mimeType?.startsWith("image/") ?? false) ||
+                      /\.(png|jpe?g|webp|gif)$/i.test(url);
+                    const isAudio =
+                      asset.category === "voiceover_wav" ||
+                      (meta.mimeType?.startsWith("audio/") ?? false) ||
+                      /\.(wav|mp3|m4a|ogg)$/i.test(url);
+                    const isVideo =
+                      asset.category === "walkthrough_video" ||
+                      asset.category === "reel_mp4" ||
+                      /\.(mp4|webm)$/i.test(url);
+
+                    return (
+                      <div
+                        key={asset.id}
+                        className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-surface-muted/30"
+                      >
+                        <div className="h-40 bg-slate-100 flex items-center justify-center overflow-hidden">
+                          {isImage && url ? (
+                            <img src={url} alt={asset.label || "Asset"} className="h-full w-full object-cover" />
+                          ) : isVideo && url ? (
+                            <video controls src={url} className="h-full w-full bg-black object-contain" />
+                          ) : isAudio && url ? (
+                            <div className="w-full px-4 space-y-2 text-center">
+                              <Mic className="mx-auto h-6 w-6 text-amber-600" />
+                              <audio controls src={url} className="h-8 w-full" />
+                            </div>
+                          ) : (
+                            <div className="text-center text-slate-400">
+                              {asset.category === "raw_upload" ? (
+                                <FileText className="mx-auto h-9 w-9" />
+                              ) : (
+                                <ImageIcon className="mx-auto h-9 w-9" />
+                              )}
+                              <p className="mt-1 text-[10px] font-semibold uppercase">{meta.mimeType || asset.category}</p>
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-3 bg-white space-y-1.5 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="truncate font-bold text-slate-900">
+                              {asset.label || asset.category}
+                            </p>
+                            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[9.5px] font-bold uppercase text-slate-600">
+                              {meta.role || asset.category}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[10.5px] text-slate-500">
+                            <span>
+                              {meta.speakerUsed
+                                ? `${meta.speakerUsed} · `
+                                : ""}
+                              {meta.sizeBytes
+                                ? `${(meta.sizeBytes / 1024).toFixed(0)} KB`
+                                : formatRelativeDate(asset.created_at)}
+                            </span>
+                            {url && (
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-bold text-amber-700 hover:underline"
+                              >
+                                Open <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
         ) : (
           <div className="rounded-2xl border border-border bg-white shadow-xs overflow-hidden">
             <div className="flex items-center justify-between border-b border-border px-5 py-3.5">

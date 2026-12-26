@@ -11,6 +11,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       projectId?: string;
       language?: ReelLanguage;
+      voicePresetId?: string;
       scriptOverride?: string;
     };
 
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest) {
     const tts = await generateSarvamVoiceover({
       text: scriptText,
       language,
+      voicePresetId: body.voicePresetId,
     });
 
     if (!tts.buffer) {
@@ -48,7 +50,7 @@ export async function POST(req: NextRequest) {
 
     const uploaded = await uploadAssetBuffer({
       pathPrefix: `voiceovers/${bundle.project.id}`,
-      fileName: `reel-${language}.${tts.extension}`,
+      fileName: `reel-${language}-${tts.speakerUsed || "voice"}.${tts.extension}`,
       buffer: tts.buffer,
       contentType: tts.mimeType,
     });
@@ -56,12 +58,14 @@ export async function POST(req: NextRequest) {
     const asset = await insertAsset({
       project_id: bundle.project.id,
       category: "voiceover_wav",
-      label: `Sarvam Voiceover (${language})`,
+      label: `${tts.speakerUsed || "Sarvam Female"} (${language})`,
       storage_path: uploaded.storagePath,
       public_url: uploaded.publicUrl,
       metadata: {
         language,
         modelUsed: tts.modelUsed,
+        speakerUsed: tts.speakerUsed,
+        gender: "Female",
         sizeBytes: tts.buffer.length,
       },
     });

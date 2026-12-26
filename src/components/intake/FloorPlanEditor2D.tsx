@@ -6,10 +6,12 @@ import {
   ArrowUp,
   DoorOpen,
   Grid3x3,
+  Loader2,
   MousePointer2,
   Plus,
   Route,
   Save,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -31,6 +33,8 @@ interface FloorPlanEditor2DProps {
   onChange: (next: PlanGeometry) => void;
   onSave?: () => Promise<void>;
   isSaving?: boolean;
+  onReExtract?: () => Promise<void>;
+  isReExtracting?: boolean;
 }
 
 const ROOM_COLORS: Record<RoomType, string> = {
@@ -93,6 +97,8 @@ export function FloorPlanEditor2D({
   onChange,
   onSave,
   isSaving,
+  onReExtract,
+  isReExtracting,
 }: FloorPlanEditor2DProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [tool, setTool] = useState<EditorTool>("select");
@@ -685,7 +691,7 @@ export function FloorPlanEditor2D({
 
       {/* Right Inspector */}
       <aside className="space-y-4">
-        {/* Save action */}
+        {/* Save & AI Re-extract actions */}
         {onSave && (
           <button
             type="button"
@@ -695,6 +701,21 @@ export function FloorPlanEditor2D({
           >
             <Save className="h-3.5 w-3.5 text-amber-400" />
             {isSaving ? "Saving Plan Geometry..." : "Save 2D Floor Plan Changes"}
+          </button>
+        )}
+        {onReExtract && sourcePlanUrl && (
+          <button
+            type="button"
+            onClick={onReExtract}
+            disabled={isReExtracting}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+          >
+            {isReExtracting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+            )}
+            {isReExtracting ? "Re-Extracting with AI..." : "Re-Extract Plan with AI (2-Stage CAD)"}
           </button>
         )}
 
