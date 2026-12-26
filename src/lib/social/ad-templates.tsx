@@ -41,22 +41,29 @@ export function buildStaticAdHtml(input: {
   const localityCity = [project.location.locality, project.location.city]
     .filter(Boolean)
     .join(", ");
-  const hero = project.media.heroImageUrl || project.media.galleryUrls[0];
+
+  // Pick distinct bright architectural photo for each ad angle!
+  const pool =
+    project.media.galleryUrls.length > 0
+      ? project.media.galleryUrls
+      : project.media.heroImageUrl
+        ? [project.media.heroImageUrl]
+        : [];
+  const hero = pool.length > 0 ? pool[input.angleIndex % pool.length] : null;
+
   const topChips = [
-    ...project.location.landmarks.slice(0, 2).map((l) => `${l.driveMins} min · ${l.name.split(" ").slice(0, 2).join(" ")}`),
+    ...project.location.landmarks
+      .slice(0, 2)
+      .map((l) => `${l.driveMins}m · ${l.name.split(" ").slice(0, 2).join(" ")}`),
     ...project.amenities.slice(0, 1),
   ].slice(0, 3);
 
   const isTall = aspect === "9:16";
   const isPortrait = aspect === "4:5";
-  const pad = isTall ? "76px 68px" : isPortrait ? "64px 60px" : "54px 54px";
-  const h1Size = isTall ? 84 : isPortrait ? 68 : 58;
-  const subSize = isTall ? 32 : isPortrait ? 27 : 23;
-  const priceSize = isTall ? 64 : isPortrait ? 52 : 44;
-
-  const bgCss = hero
-    ? `background: linear-gradient(180deg, ${primary}d8 0%, ${primary}a8 40%, #070b14f2 100%), url('${hero}') center/cover;`
-    : `background: radial-gradient(circle at ${22 + input.angleIndex * 16}% 18%, ${accent}48 0%, transparent 45%), linear-gradient(155deg, ${primary} 0%, #090e1a 60%, #111827 100%);`;
+  const pad = isTall ? "64px 58px" : isPortrait ? "54px 52px" : "46px 46px";
+  const h1Size = isTall ? 78 : isPortrait ? 64 : 52;
+  const subSize = isTall ? 29 : isPortrait ? 24 : 21;
+  const priceSize = isTall ? 58 : isPortrait ? 48 : 42;
 
   return `<!DOCTYPE html>
 <html>
@@ -67,14 +74,45 @@ export function buildStaticAdHtml(input: {
   body {
     width: ${dim.width}px;
     height: ${dim.height}px;
-    ${bgCss}
+    position: relative;
+    background: ${primary};
     color: #ffffff;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .bg-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+  }
+  .bg-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(9,14,26,0.52) 0%,
+      rgba(9,14,26,0.08) 32%,
+      rgba(9,14,26,0.18) 50%,
+      rgba(9,14,26,0.88) 78%,
+      rgba(9,14,26,0.96) 100%
+    );
+    z-index: 1;
+  }
+  .content {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
     padding: ${pad};
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    overflow: hidden;
   }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
   .badge {
@@ -86,125 +124,127 @@ export function buildStaticAdHtml(input: {
     text-transform: uppercase;
     padding: ${isTall ? "13px 26px" : "10px 20px"};
     border-radius: 999px;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.3);
   }
   .logo {
-    max-height: ${isTall ? 72 : 56}px;
+    max-height: ${isTall ? 70 : 54}px;
     max-width: 180px;
-    background: rgba(255,255,255,0.95);
+    background: rgba(255,255,255,0.96);
     padding: 8px 12px;
     border-radius: 14px;
     object-fit: contain;
   }
   .brand-pill {
     font-size: ${isTall ? 20 : 16}px;
-    font-weight: 700;
-    color: #e2e8f0;
-    background: rgba(255,255,255,0.12);
-    border: 1px solid rgba(255,255,255,0.2);
+    font-weight: 800;
+    color: #ffffff;
+    background: rgba(9,14,26,0.68);
+    border: 1px solid rgba(255,255,255,0.3);
     border-radius: 999px;
     padding: 9px 18px;
   }
-  .mid { margin: auto 0; }
+  .bottom { display: flex; flex-direction: column; gap: ${isTall ? 20 : 14}px; }
   .kicker {
-    font-size: ${isTall ? 25 : 20}px;
-    font-weight: 700;
-    letter-spacing: 0.18em;
+    font-size: ${isTall ? 23 : 18}px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: ${accent};
-    margin-bottom: ${isTall ? 18 : 12}px;
   }
   h1 {
     font-family: Georgia, serif;
     font-size: ${h1Size}px;
-    line-height: 1.05;
+    line-height: 1.04;
     font-weight: 700;
-    margin-bottom: ${isTall ? 24 : 16}px;
-    letter-spacing: -0.02em;
+    text-shadow: 0 6px 24px rgba(0,0,0,0.45);
   }
   .sub {
     font-size: ${subSize}px;
-    line-height: 1.38;
-    color: #dbe4ef;
-    max-width: 920px;
-    margin-bottom: ${isTall ? 38 : 26}px;
+    line-height: 1.35;
+    color: #e2e8f0;
+    max-width: 900px;
   }
   .row {
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 18px;
     flex-wrap: wrap;
-    margin-bottom: ${isTall ? 32 : 22}px;
+    padding-top: 4px;
   }
   .price-card {
-    background: rgba(255,255,255,0.09);
-    border: 2px solid ${accent}aa;
-    border-radius: 24px;
-    padding: ${isTall ? "22px 34px" : "16px 26px"};
+    background: rgba(15,23,42,0.78);
+    border: 2px solid ${accent};
+    border-radius: 22px;
+    padding: ${isTall ? "18px 28px" : "14px 22px"};
   }
-  .price-lbl { font-size: ${isTall ? 18 : 14}px; text-transform: uppercase; letter-spacing: 0.16em; color: #cbd5e1; }
+  .price-lbl { font-size: ${isTall ? 15 : 12}px; text-transform: uppercase; letter-spacing: 0.16em; color: #cbd5e1; }
   .price-val { font-size: ${priceSize}px; font-weight: 800; color: ${accent}; line-height: 1.05; }
   .cta {
     background: #ffffff;
     color: #0f172a;
     font-weight: 800;
-    font-size: ${isTall ? 26 : 20}px;
-    padding: ${isTall ? "22px 38px" : "16px 28px"};
+    font-size: ${isTall ? 25 : 19}px;
+    padding: ${isTall ? "20px 34px" : "15px 26px"};
     border-radius: 999px;
+    box-shadow: 0 12px 26px rgba(0,0,0,0.35);
   }
-  .chips { display: flex; flex-wrap: wrap; gap: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
   .chip {
-    background: rgba(255,255,255,0.1);
-    border: 1px solid rgba(255,255,255,0.2);
-    border-radius: 14px;
-    padding: ${isTall ? "12px 20px" : "9px 14px"};
-    font-size: ${isTall ? 22 : 16}px;
-    color: #f1f5f9;
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.28);
+    border-radius: 12px;
+    padding: ${isTall ? "10px 18px" : "8px 13px"};
+    font-size: ${isTall ? 19 : 15}px;
+    color: #f8fafc;
     font-weight: 600;
   }
   .footer {
-    border-top: 1px solid rgba(255,255,255,0.2);
-    padding-top: ${isTall ? 24 : 18}px;
+    border-top: 1px solid rgba(255,255,255,0.25);
+    padding-top: ${isTall ? 18 : 13}px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
-    font-size: ${isTall ? 19 : 15}px;
+    font-size: ${isTall ? 18 : 14}px;
     color: #cbd5e1;
   }
   .rera { font-family: ui-monospace, monospace; color: #fde68a; font-weight: 700; }
 </style>
 </head>
 <body>
-  <div class="top">
-    <span class="badge">${esc(angle.badgeText)}</span>
-    ${
-      project.identity.logoUrl
-        ? `<img class="logo" src="${esc(project.identity.logoUrl)}" />`
-        : `<span class="brand-pill">${esc(bhkSummary)}</span>`
-    }
-  </div>
+  ${hero ? `<img class="bg-photo" src="${esc(hero)}" />` : ""}
+  <div class="bg-scrim"></div>
+  <div class="content">
+    <div class="top">
+      <span class="badge">${esc(angle.badgeText)}</span>
+      ${
+        project.identity.logoUrl
+          ? `<img class="logo" src="${esc(project.identity.logoUrl)}" />`
+          : `<span class="brand-pill">${esc(bhkSummary)}</span>`
+      }
+    </div>
 
-  <div class="mid">
-    <div class="kicker">${esc(project.identity.name)} · ${esc(localityCity)}</div>
-    <h1>${esc(angle.headline)}</h1>
-    <p class="sub">${esc(angle.subheadline)}</p>
+    <div class="bottom">
+      <div class="kicker">${esc(project.identity.name)} · ${esc(localityCity)}</div>
+      <h1>${esc(angle.headline)}</h1>
+      <p class="sub">${esc(angle.subheadline)}</p>
 
-    <div class="row">
-      <div class="price-card">
-        <div class="price-lbl">Starting From</div>
-        <div class="price-val">${esc(priceLabel)}</div>
+      <div class="row">
+        <div class="price-card">
+          <div class="price-lbl">Starting From</div>
+          <div class="price-val">${esc(priceLabel)}</div>
+        </div>
+        <div class="cta">${esc(angle.cta)} →</div>
       </div>
-      <div class="cta">${esc(angle.cta)} →</div>
-    </div>
 
-    <div class="chips">
-      ${topChips.map((c) => `<span class="chip">${esc(c)}</span>`).join("")}
-    </div>
-  </div>
+      <div class="chips">
+        ${topChips.map((c) => `<span class="chip">${esc(c)}</span>`).join("")}
+      </div>
 
-  <div class="footer">
-    <span>${esc(project.identity.builderName || project.identity.name)} · ${esc(project.identity.possessionDate || "")}</span>
-    <span class="rera">${esc(project.identity.reraNumber ? `RERA: ${project.identity.reraNumber}` : project.identity.builderPhone)}</span>
+      <div class="footer">
+        <span>${esc(project.identity.builderName || project.identity.name)} · ${esc(project.identity.possessionDate || "")}</span>
+        <span class="rera">${esc(project.identity.reraNumber ? `RERA: ${project.identity.reraNumber}` : project.identity.builderPhone)}</span>
+      </div>
+    </div>
   </div>
 </body>
 </html>`;

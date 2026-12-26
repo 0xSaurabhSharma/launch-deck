@@ -35,19 +35,40 @@ export default async function PrintPriceSheetPage(props: {
 
       <div className="space-y-6">
         <div
-          className="flex items-center justify-between rounded-2xl p-6 text-white"
+          className="relative overflow-hidden flex items-center justify-between rounded-2xl p-6 text-white"
           style={{ backgroundColor: primary }}
         >
-          <div>
+          {data.media.heroImageUrl && (
+            <img
+              src={data.media.heroImageUrl}
+              alt=""
+              style={{
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                opacity: 0.42,
+              }}
+            />
+          )}
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: `linear-gradient(110deg, ${primary}eb 0%, ${primary}99 100%)`,
+            }}
+          />
+          <div className="relative z-10">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">
               Approved Price Sheet · Indicative
             </p>
             <h1 className="mt-1 font-display text-4xl font-bold">{data.identity.name}</h1>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-slate-200">
               {[data.location.locality, data.location.city].filter(Boolean).join(", ")} · Possession: {data.identity.possessionDate || "Scheduled"}
             </p>
           </div>
-          <img src={qr} alt="RERA QR" className="h-18 w-18 rounded-xl bg-white p-1" />
+          <img src={qr} alt="RERA QR" className="relative z-10 h-18 w-18 rounded-xl bg-white p-1" />
         </div>
 
         <table className="w-full border-collapse overflow-hidden rounded-xl border border-slate-200 text-xs">

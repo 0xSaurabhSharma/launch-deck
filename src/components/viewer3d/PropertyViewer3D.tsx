@@ -1,22 +1,35 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   Camera,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eye,
   Loader2,
   Moon,
   Move3d,
   Play,
+  RotateCcw,
+  RotateCw,
   Square,
   Sun,
   Video,
 } from "lucide-react";
-import { CameraController, type ViewerMode } from "@/components/viewer3d/CameraController";
+import {
+  CameraController,
+  type DpadAction,
+  type ViewerMode,
+} from "@/components/viewer3d/CameraController";
 import { LightingRig } from "@/components/viewer3d/LightingRig";
+import { MiniMap, type CameraPose2D } from "@/components/viewer3d/MiniMap";
 import { buildFurnitureGroup } from "@/lib/three/furniture-factory";
 import { buildArchitectureGroup } from "@/lib/three/geometry-builder";
 import { buildAutoTourPath } from "@/lib/three/pathfinder";
@@ -78,8 +91,10 @@ interface ApartmentSceneProps {
   isNight: boolean;
   nightOverride: number | null;
   jumpTarget: { room: RoomZone; nonce: number } | null;
-  floorGlideTarget: { x: number; z: number; nonce: number } | null;
+  pointGlideTarget: { x: number; z: number; nonce: number } | null;
+  activeDpadRef: React.MutableRefObject<Set<DpadAction>>;
   tourPlaying: boolean;
+  onCameraPose: (pose: CameraPose2D, roomId: string | null) => void;
   onSelectRoomPin: (room: RoomZone) => void;
   onFloorClick: (x: number, z: number) => void;
   onTourProgress: (progress: number, roomLabel: string) => void;
@@ -93,8 +108,10 @@ function ApartmentScene({
   isNight,
   nightOverride,
   jumpTarget,
-  floorGlideTarget,
+  pointGlideTarget,
+  activeDpadRef,
   tourPlaying,
+  onCameraPose,
   onSelectRoomPin,
   onFloorClick,
   onTourProgress,
@@ -114,7 +131,6 @@ function ApartmentScene({
     [plan, furniture.obstacles]
   );
 
-  // Dispose GPU assets cleanly when unit/theme changes or unmounts
   useEffect(() => {
     return () => {
       architecture.dispose();
@@ -123,10 +139,21 @@ function ApartmentScene({
     };
   }, [architecture, furniture, textures]);
 
-  // Toggle ceiling visibility automatically: hidden in Dollhouse, visible in Walkthrough & Auto-Tour
+  // Hide ceiling in Dollhouse so full layout shines; show ceiling & fans in Walkthrough/Auto-Tour
   useEffect(() => {
     architecture.ceilingGroup.visible = mode !== "dollhouse";
-  }, [architecture, mode]);
+    for (const fan of furniture.fanRotors) {
+      fan.visible = mode !== "dollhouse";
+    }
+  }, [architecture, furniture, mode]);
+
+  // Gently spin wooden ceiling fans for a natural, lively home feel!
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    for (const fan of furniture.fanRotors) {
+      if (fan.visible) fan.rotation.y += dt * 1.45;
+    }
+  });
 
   const allEmissive = useMemo(
     () => [...architecture.emissiveMaterials, ...furniture.lampEmissiveMaterials],
@@ -155,7 +182,6 @@ function ApartmentScene({
       <primitive object={architecture.root} onClick={handleSceneClick} />
       <primitive object={furniture.group} />
 
-      {/* Clickable floating HTML room pins in Dollhouse mode */}
       {mode === "dollhouse" &&
         plan.rooms.map((room) => (
           <Html
@@ -185,10 +211,13 @@ function ApartmentScene({
       <CameraController
         mode={mode}
         plan={plan}
+        obstacles={furniture.obstacles}
         tourPath={tourPath}
         jumpTarget={jumpTarget}
-        floorGlideTarget={floorGlideTarget}
+        pointGlideTarget={pointGlideTarget}
+        activeDpadRef={activeDpadRef}
         tourPlaying={tourPlaying}
+        onCameraPose={onCameraPose}
         onTourProgress={onTourProgress}
         onTourComplete={onTourComplete}
       />
@@ -211,15 +240,18 @@ export function PropertyViewer3D({
   const [mode, setMode] = useState<ViewerMode>("dollhouse");
   const [isNight, setIsNight] = useState(false);
 
-  // Interaction signals
+  // Navigation & MiniMap state
   const [jumpTarget, setJumpTarget] = useState<{ room: RoomZone; nonce: number } | null>(null);
-  const [floorGlideTarget, setFloorGlideTarget] = useState<{
+  const [pointGlideTarget, setPointGlideTarget] = useState<{
     x: number;
     z: number;
     nonce: number;
   } | null>(null);
+  const [camPose, setCamPose] = useState<CameraPose2D | null>(null);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const activeDpadRef = useRef<Set<DpadAction>>(new Set());
 
-  // Auto-tour + Cinema Video Recorder state
+  // Auto-tour + Video Recorder state
   const [tourPlaying, setTourPlaying] = useState(false);
   const [tourProgress, setTourProgress] = useState(0);
   const [tourRoomLabel, setTourRoomLabel] = useState("");
@@ -233,8 +265,7 @@ export function PropertyViewer3D({
   const recorderRef = useRef<RecorderSession | null>(null);
   const recordingFlagRef = useRef(false);
 
-  const activeUnit =
-    unitTypes.find((u) => u.id === selectedUnitId) ?? unitTypes[0] ?? null;
+  const activeUnit = unitTypes.find((u) => u.id === selectedUnitId) ?? unitTypes[0] ?? null;
 
   const nightOverride = useMemo(() => {
     if (mode !== "autotour" || !tourPlaying || !dayNightMidTour) return null;
@@ -257,7 +288,6 @@ export function PropertyViewer3D({
       const fileName = `${projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${aspectPreset.replace(":", "x")}.${ext}`;
       triggerBlobDownload(blob, fileName);
 
-      // Upload to Supabase Storage so Microsite & Reels inherit it automatically
       setIsUploadingVideo(true);
       const fd = new FormData();
       fd.append("video", new File([blob], fileName, { type: blob.type || "video/webm" }));
@@ -274,14 +304,10 @@ export function PropertyViewer3D({
         onVideoSaved?.(json.asset);
         setStatusNotice(`Video downloaded & saved to project assets (${aspectPreset}).`);
       } else {
-        setStatusNotice(
-          `Video downloaded locally (upload notice: ${json.error || "failed"}).`
-        );
+        setStatusNotice(`Video downloaded locally (${json.error || "cloud upload skipped"}).`);
       }
     } catch (err) {
-      setStatusNotice(
-        `Recording stopped: ${err instanceof Error ? err.message : "error"}`
-      );
+      setStatusNotice(`Recording stopped: ${err instanceof Error ? err.message : "error"}`);
     } finally {
       setIsUploadingVideo(false);
     }
@@ -304,7 +330,7 @@ export function PropertyViewer3D({
 
     if (record) {
       if (!canvasElRef.current) {
-        setStatusNotice("3D canvas not ready yet — wait a moment and try again.");
+        setStatusNotice("3D canvas not ready yet — wait a second and retry.");
         return;
       }
       recordingFlagRef.current = true;
@@ -327,13 +353,45 @@ export function PropertyViewer3D({
 
   function stopTour() {
     setTourPlaying(false);
-    if (recordingFlagRef.current) {
-      void finishRecording();
-    }
+    if (recordingFlagRef.current) void finishRecording();
   }
 
+  function stepRoom(delta: -1 | 1) {
+    if (!activeUnit) return;
+    const rooms = activeUnit.plan_geometry.rooms;
+    if (rooms.length === 0) return;
+    const curIdx = rooms.findIndex((r) => r.id === activeRoomId);
+    const nextIdx = curIdx === -1 ? 0 : (curIdx + delta + rooms.length) % rooms.length;
+    setJumpTarget({ room: rooms[nextIdx], nonce: Date.now() });
+  }
+
+  function captureSnapshot() {
+    const canvas = canvasElRef.current;
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = `${projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${mode}-snapshot.png`;
+    a.click();
+    setStatusNotice("Captured high-resolution 3D snapshot PNG.");
+  }
+
+  const pressDpad = (action: DpadAction) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      activeDpadRef.current.add(action);
+    },
+    onPointerUp: () => activeDpadRef.current.delete(action),
+    onPointerLeave: () => activeDpadRef.current.delete(action),
+    onPointerCancel: () => activeDpadRef.current.delete(action),
+  });
+
   useEffect(() => {
+    const clear = () => activeDpadRef.current.clear();
+    window.addEventListener("pointerup", clear);
     return () => {
+      window.removeEventListener("pointerup", clear);
       recorderRef.current?.cancel();
     };
   }, []);
@@ -352,7 +410,6 @@ export function PropertyViewer3D({
     <div className="space-y-3">
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-border bg-white px-3.5 py-2.5 shadow-xs">
-        {/* Unit Selector */}
         <div className="flex flex-wrap items-center gap-1.5">
           {unitTypes.map((u) => (
             <button
@@ -374,7 +431,6 @@ export function PropertyViewer3D({
           ))}
         </div>
 
-        {/* Modes + Theme + Day/Night */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-xl border border-border bg-surface-muted/70 p-0.5">
             {[
@@ -430,21 +486,30 @@ export function PropertyViewer3D({
             <option value="luxury_marble">Luxury Marble</option>
             <option value="warm_minimal">Warm Minimal</option>
           </select>
+
+          <button
+            type="button"
+            onClick={captureSnapshot}
+            title="Save Snapshot PNG"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:border-amber-500"
+          >
+            <Camera className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
       {/* Main 3D Viewport */}
-      <div className="relative h-[540px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 shadow-lg md:h-[620px]">
+      <div className="relative h-[560px] w-full overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 shadow-lg md:h-[650px]">
         <CanvasErrorBoundary>
           <Canvas
             shadows="percentage"
             dpr={[1, 2]}
-            camera={{ fov: 48, near: 0.1, far: 140, position: [12, 11, 14] }}
+            camera={{ fov: 46, near: 0.1, far: 160, position: [12, 11, 14] }}
             gl={{
               antialias: true,
               preserveDrawingBuffer: true,
               toneMapping: 4, // ACESFilmicToneMapping
-              toneMappingExposure: 1.05,
+              toneMappingExposure: 1.08,
             }}
             onCreated={({ gl }) => {
               canvasElRef.current = gl.domElement;
@@ -457,14 +522,15 @@ export function PropertyViewer3D({
               isNight={isNight}
               nightOverride={nightOverride}
               jumpTarget={jumpTarget}
-              floorGlideTarget={floorGlideTarget}
+              pointGlideTarget={pointGlideTarget}
+              activeDpadRef={activeDpadRef}
               tourPlaying={tourPlaying}
-              onSelectRoomPin={(room) =>
-                setJumpTarget({ room, nonce: Date.now() })
-              }
-              onFloorClick={(x, z) =>
-                setFloorGlideTarget({ x, z, nonce: Date.now() })
-              }
+              onCameraPose={(pose, roomId) => {
+                setCamPose(pose);
+                setActiveRoomId(roomId);
+              }}
+              onSelectRoomPin={(room) => setJumpTarget({ room, nonce: Date.now() })}
+              onFloorClick={(x, z) => setPointGlideTarget({ x, z, nonce: Date.now() })}
               onTourProgress={(p, label) => {
                 setTourProgress(p);
                 setTourRoomLabel(label);
@@ -476,21 +542,33 @@ export function PropertyViewer3D({
 
         {/* Top-left subtle info overlay */}
         <div className="pointer-events-none absolute left-4 top-4 flex flex-col gap-1">
-          <div className="inline-flex w-fit items-center gap-2 rounded-full bg-slate-950/65 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full bg-slate-950/68 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
             {plan.unitLabel} · {plan.widthM}m × {plan.depthM}m
           </div>
-          {mode === "walkthrough" && (
-            <span className="w-fit rounded-full bg-slate-950/55 px-2.5 py-0.5 text-[10.5px] text-slate-200 backdrop-blur-sm">
-              Drag to look · WASD / Arrows or tap floor to glide
-            </span>
-          )}
-          {mode === "dollhouse" && (
-            <span className="w-fit rounded-full bg-slate-950/55 px-2.5 py-0.5 text-[10.5px] text-slate-200 backdrop-blur-sm">
-              Orbit &amp; zoom · Click any room pin to inspect
-            </span>
-          )}
+          <span className="w-fit rounded-full bg-slate-950/55 px-2.5 py-0.5 text-[10.5px] text-slate-200 backdrop-blur-sm">
+            {mode === "walkthrough"
+              ? "Wall-safe glide · Use D-Pad, WASD, drag look, or tap Mini-Map"
+              : mode === "dollhouse"
+                ? "Orbit & zoom · Click any room pin or Mini-Map"
+                : "Smooth A* doorway auto-tour"}
+          </span>
         </div>
+
+        {/* Interactive Mini-Map (visible in Dollhouse & Walkthrough & Auto-Tour!) */}
+        {!isRecording && (
+          <div className="absolute right-4 top-4 z-20">
+            <MiniMap
+              plan={plan}
+              pose={camPose}
+              mode={mode}
+              activeRoomId={activeRoomId}
+              onNavigatePoint={(x, z) =>
+                setPointGlideTarget({ x, z, nonce: Date.now() })
+              }
+            />
+          </div>
+        )}
 
         {/* Recording Live Pill */}
         {isRecording && (
@@ -500,7 +578,86 @@ export function PropertyViewer3D({
           </div>
         )}
 
-        {/* Bottom HUD: Walkthrough room jump pills OR Auto-Tour timeline */}
+        {/* On-Screen Walkthrough Navigation Buttons (D-Pad + Turn + Prev/Next Room) */}
+        {mode === "walkthrough" && (
+          <div className="absolute bottom-16 right-4 z-20 flex flex-col items-end gap-2">
+            {/* Turn & Room step row */}
+            <div className="flex items-center gap-1 rounded-2xl border border-white/20 bg-slate-950/75 p-1 text-white shadow-xl backdrop-blur-md">
+              <button
+                type="button"
+                onClick={() => stepRoom(-1)}
+                title="Previous room"
+                className="flex h-8 w-8 items-center justify-center rounded-xl hover:bg-white/15"
+              >
+                <ChevronLeft className="h-4 w-4 text-amber-300" />
+              </button>
+              <button
+                type="button"
+                title="Turn left (Q)"
+                className="flex h-8 w-8 select-none items-center justify-center rounded-xl hover:bg-white/15 active:bg-amber-500 active:text-slate-950"
+                {...pressDpad("turnLeft")}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                title="Turn right (E)"
+                className="flex h-8 w-8 select-none items-center justify-center rounded-xl hover:bg-white/15 active:bg-amber-500 active:text-slate-950"
+                {...pressDpad("turnRight")}
+              >
+                <RotateCw className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => stepRoom(1)}
+                title="Next room"
+                className="flex h-8 w-8 items-center justify-center rounded-xl hover:bg-white/15"
+              >
+                <ChevronRight className="h-4 w-4 text-amber-300" />
+              </button>
+            </div>
+
+            {/* Hold-to-walk D-Pad */}
+            <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/20 bg-slate-950/75 p-1.5 text-white shadow-xl backdrop-blur-md">
+              <span />
+              <button
+                type="button"
+                aria-label="Walk forward"
+                className="flex h-9 w-9 select-none items-center justify-center rounded-xl bg-white/10 hover:bg-amber-500 hover:text-slate-950 active:scale-95"
+                {...pressDpad("forward")}
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
+              <span />
+              <button
+                type="button"
+                aria-label="Step left"
+                className="flex h-9 w-9 select-none items-center justify-center rounded-xl bg-white/10 hover:bg-amber-500 hover:text-slate-950 active:scale-95"
+                {...pressDpad("left")}
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Walk backward"
+                className="flex h-9 w-9 select-none items-center justify-center rounded-xl bg-white/10 hover:bg-amber-500 hover:text-slate-950 active:scale-95"
+                {...pressDpad("back")}
+              >
+                <ArrowDown className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Step right"
+                className="flex h-9 w-9 select-none items-center justify-center rounded-xl bg-white/10 hover:bg-amber-500 hover:text-slate-950 active:scale-95"
+                {...pressDpad("right")}
+              >
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Bottom HUD */}
         <div className="absolute inset-x-4 bottom-4 flex flex-col gap-2">
           {mode === "autotour" && (
             <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-950/75 px-4 py-2.5 text-white backdrop-blur-md">
@@ -535,13 +692,18 @@ export function PropertyViewer3D({
           )}
 
           {mode === "walkthrough" && (
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5 pr-4">
               {plan.rooms.map((room) => (
                 <button
                   key={room.id}
                   type="button"
                   onClick={() => setJumpTarget({ room, nonce: Date.now() })}
-                  className="shrink-0 rounded-full border border-white/25 bg-slate-950/70 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md transition hover:border-amber-400 hover:bg-amber-500 hover:text-slate-950"
+                  className={cn(
+                    "shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold backdrop-blur-md transition",
+                    activeRoomId === room.id
+                      ? "border-amber-400 bg-amber-500 text-slate-950"
+                      : "border-white/25 bg-slate-950/72 text-white hover:border-amber-400 hover:bg-amber-500 hover:text-slate-950"
+                  )}
                 >
                   {room.label}
                 </button>
@@ -567,9 +729,7 @@ export function PropertyViewer3D({
                   onClick={() => setAspectPreset(preset)}
                   className={cn(
                     "rounded-md px-2.5 py-1",
-                    aspectPreset === preset
-                      ? "bg-slate-900 text-white"
-                      : "text-slate-600"
+                    aspectPreset === preset ? "bg-slate-900 text-white" : "text-slate-600"
                   )}
                 >
                   {preset === "16:9" ? "16:9 Landscape" : "9:16 Reel"}

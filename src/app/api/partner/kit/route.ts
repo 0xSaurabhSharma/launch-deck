@@ -324,6 +324,13 @@ export async function POST(req: NextRequest) {
       },
     ];
 
+    const galleryPool =
+      data.media.galleryUrls.length > 0
+        ? data.media.galleryUrls
+        : data.media.heroImageUrl
+          ? [data.media.heroImageUrl]
+          : [];
+
     const htmlList = slides.map((s, idx) => ({
       id: s.id,
       html: buildPartnerStatusHtml({
@@ -342,7 +349,10 @@ export async function POST(req: NextRequest) {
         brokerName: partner.broker_name,
         brokerPhone: partner.phone,
         brokerLogoUrl: partner.logo_url,
-        heroImageUrl: data.media.heroImageUrl,
+        heroImageUrl:
+          galleryPool.length > 0
+            ? galleryPool[idx % galleryPool.length]
+            : data.media.heroImageUrl,
         qrDataUrl,
         index: idx,
       }),

@@ -66,9 +66,7 @@ export function SocialStudio({
     [assets]
   );
 
-  const [selectedBgVideo, setSelectedBgVideo] = useState<string>(
-    walkthroughVideos[0]?.public_url ?? ""
-  );
+  const [selectedBgVideo, setSelectedBgVideo] = useState<string>("");
   const [selectedAudioUrl, setSelectedAudioUrl] = useState<string>(
     voiceovers.find((v) => v.metadata?.language === "hinglish")?.public_url ??
       voiceovers[0]?.public_url ??
@@ -341,7 +339,7 @@ export function SocialStudio({
                   onChange={(e) => setSelectedBgVideo(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
                 >
-                  <option value="">Animated Ken Burns / Brand Motion</option>
+                  <option value="">Property Photo Showcase (Ken Burns)</option>
                   {walkthroughVideos.map((v) => (
                     <option key={v.id} value={v.public_url!}>
                       {v.label || "3D Walkthrough Video"}
@@ -372,6 +370,24 @@ export function SocialStudio({
               <div className="flex items-center gap-2 rounded-xl bg-surface-muted/70 px-3 py-2">
                 <Volume2 className="h-4 w-4 shrink-0 text-emerald-700" />
                 <audio controls src={selectedAudioUrl} className="h-8 flex-1" />
+              </div>
+            )}
+
+            {data.media.galleryUrls.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                  Property Gallery Feeding Reel &amp; Ads ({data.media.galleryUrls.length})
+                </p>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {data.media.galleryUrls.map((url, idx) => (
+                    <img
+                      key={url}
+                      src={url}
+                      alt={`Property ${idx + 1}`}
+                      className="h-12 w-18 shrink-0 rounded-lg border border-slate-200 object-cover"
+                    />
+                  ))}
+                </div>
               </div>
             )}
           </div>

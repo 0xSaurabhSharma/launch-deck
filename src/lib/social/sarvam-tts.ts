@@ -9,26 +9,35 @@ export interface SarvamTtsResult {
   source: "sarvam" | "fallback";
   note: string;
   modelUsed?: string;
+  speakerUsed?: string;
 }
 
 const LANGUAGE_CONFIG: Record<
   ReelLanguage,
-  { languageCode: string; speakerV3: string; speakerV4: string }
+  {
+    languageCode: string;
+    primarySpeaker: string;
+    altSpeaker: string;
+    v3FallbackSpeaker: string;
+  }
 > = {
   hinglish: {
     languageCode: "hi-IN",
-    speakerV3: "shubh",
-    speakerV4: "shubh_enhi_ads",
+    primarySpeaker: "aparna_hi_customer",
+    altSpeaker: "aparna_en_edtech",
+    v3FallbackSpeaker: "priya",
   },
   marathi: {
     languageCode: "mr-IN",
-    speakerV3: "shubh",
-    speakerV4: "shubh_enhi_ads",
+    primarySpeaker: "aparna_hi_customer",
+    altSpeaker: "aparna_mr_customer",
+    v3FallbackSpeaker: "priya",
   },
   english: {
     languageCode: "en-IN",
-    speakerV3: "shubh",
-    speakerV4: "simran_en_customer",
+    primarySpeaker: "aparna_en_edtech",
+    altSpeaker: "aparna_hi_customer",
+    v3FallbackSpeaker: "priya",
   },
 };
 
@@ -60,30 +69,51 @@ export async function generateSarvamVoiceover(input: {
   }
 
   const cfg = LANGUAGE_CONFIG[input.language];
-  const pace = Math.max(0.75, Math.min(1.4, input.pace ?? 1.02));
+  // Warm, joyful & energetic reel pacing
+  const pace = Math.max(0.85, Math.min(1.3, input.pace ?? 1.04));
 
-  // Try bulbul:v3 first for reliable Marathi/Hindi/English Indian voices, fallback to v4-flash if needed
-  const attempts: Array<{ model: string; body: Record<string, unknown> }> = [
+  const attempts: Array<{ model: string; speaker: string; body: Record<string, unknown> }> = [
     {
-      model: "bulbul:v3",
+      model: "bulbul:v4-flash",
+      speaker: cfg.primarySpeaker,
       body: {
         text: trimmed,
-        target_language_code: cfg.languageCode,
         language_code: cfg.languageCode,
-        model: "bulbul:v3",
-        speaker: cfg.speakerV3,
+        model: "bulbul:v4-flash",
+        speaker: cfg.primarySpeaker,
         pace,
+        temperature: 0.78,
+        pitch: 0.08,
+        loudness: 1.15,
         speech_sample_rate: 22050,
       },
     },
     {
       model: "bulbul:v4-flash",
+      speaker: cfg.altSpeaker,
       body: {
         text: trimmed,
         language_code: cfg.languageCode,
         model: "bulbul:v4-flash",
-        speaker: cfg.speakerV4,
+        speaker: cfg.altSpeaker,
         pace,
+        temperature: 0.78,
+        pitch: 0.08,
+        loudness: 1.15,
+        speech_sample_rate: 22050,
+      },
+    },
+    {
+      model: "bulbul:v3",
+      speaker: cfg.v3FallbackSpeaker,
+      body: {
+        text: trimmed,
+        target_language_code: cfg.languageCode,
+        language_code: cfg.languageCode,
+        model: "bulbul:v3",
+        speaker: cfg.v3FallbackSpeaker,
+        pace,
+        temperature: 0.75,
         speech_sample_rate: 22050,
       },
     },
@@ -105,14 +135,14 @@ export async function generateSarvamVoiceover(input: {
 
       if (!res.ok) {
         const errBody = await res.text().catch(() => "");
-        lastError = `${attempt.model} HTTP ${res.status}: ${errBody.slice(0, 180)}`;
+        lastError = `${attempt.model}/${attempt.speaker} HTTP ${res.status}: ${errBody.slice(0, 180)}`;
         continue;
       }
 
       const json = (await res.json()) as { audios?: string[] };
       const b64 = json.audios?.[0];
       if (!b64) {
-        lastError = `${attempt.model} returned empty audio array.`;
+        lastError = `${attempt.model}/${attempt.speaker} returned empty audio array.`;
         continue;
       }
 
@@ -122,7 +152,8 @@ export async function generateSarvamVoiceover(input: {
         extension: "wav",
         source: "sarvam",
         modelUsed: attempt.model,
-        note: `Generated ${input.language} voiceover via Sarvam ${attempt.model}.`,
+        speakerUsed: attempt.speaker,
+        note: `Generated warm ${input.language} voiceover via Sarvam ${attempt.model} (${attempt.speaker}).`,
       };
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);

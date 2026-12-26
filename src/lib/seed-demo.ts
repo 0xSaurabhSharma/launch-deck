@@ -378,7 +378,15 @@ export const EMERALD_PROJECT_DATA: ProjectData = {
     ],
   },
   media: {
-    galleryUrls: [],
+    heroImageUrl: "/demo/emerald-exterior.jpg",
+    galleryUrls: [
+      "/demo/emerald-exterior.jpg",
+      "/demo/emerald-balcony.jpg",
+      "/demo/emerald-living.jpg",
+      "/demo/emerald-master.jpg",
+      "/demo/emerald-kitchen.jpg",
+      "/demo/emerald-rooftop.jpg",
+    ],
   },
   copyBank: {
     shortPitch:
@@ -422,11 +430,11 @@ export const EMERALD_PROJECT_DATA: ProjectData = {
     ],
     reelScripts: {
       hinglish:
-        "Chhatrapati Sambhajinagar mein apna dream 2 ya 3 BHK dhoondh rahe hain? Milke dekhiye Emerald Heights on Beed Bypass — spacious sunlit living room, deep sit-out balcony, modular kitchen, aur rooftop clubhouse. DPS sirf 6 minute aur Samruddhi Mahamarg 19 minute door. Starting ₹54.5 Lakh only, possession December 2027. MahaRERA registered P51500054821. Aaj hi site visit book karein!",
+        "Hey guys! Sambhajinagar mein ek bright aur spacious flat dekh rahe ho? To Emerald Heights, Beed Bypass zaroor dekho! Open living room, wide sunny balcony, modern kitchen, aur rooftop infinity pool — sab ek jagah. DPS sirf 6 minute aur Samruddhi Mahamarg 19 minute. Starting price sirf 54.5 lakh, possession December 2027! Is weekend family ke saath site visit plan karo — you will love it!",
       marathi:
-        "छत्रपती संभाजीनगरमध्ये प्रशस्त २ आणि ३ बीएचके घराच्या शोधात आहात का? बीड बायपासवरील 'एमराल्ड हाइट्स' मध्ये तुमचं स्वागत आहे. हवेशीर लिविंग रूम, सुंदर बाल्कनी, मॉड्युलर किचन आणि रूफटॉप क्लबहाऊस. डीपीएस शाळा फक्त ६ मिनिटांवर आणि समृद्धी महामार्ग १९ मिनिटांवर. किंमत फक्त ₹५४.५ लाखांपासून. आजच साईट व्हिजिट बुक करा!",
+        "Hi! छत्रपती संभाजीनगरमध्ये एक छान, मोठा flat शोधताय का? मग बीड बायपासवरचा Emerald Heights नक्की बघा! Bright living room, मस्त wide balcony, modular kitchen आणि वरती rooftop infinity pool — एकदम awesome आहे! DPS फक्त 6 minute आणि Samruddhi Mahamarg 19 minute. Starting price फक्त 54.5 lakh आणि possession December 2027! या weekend ला family सोबत site visit नक्की plan करा!",
       english:
-        "Discover Emerald Heights — boutique 2 and 3 BHK residences rising on Chhatrapati Sambhajinagar's Beed Bypass corridor. Step into cross-ventilated living spaces, deep skyline balconies, modular kitchens, and a rooftop club deck. Six minutes from DPS and nineteen minutes to Samruddhi Mahamarg. Starting at ₹54.5 Lakhs with December 2027 possession. MahaRERA P51500054821. Book your private tour today.",
+        "Looking for a bright, happy new home in Chhatrapati Sambhajinagar? Come check out Emerald Heights on Beed Bypass! Sunlight-filled living rooms, wide balconies, a modern kitchen, and a gorgeous rooftop infinity pool. Just 6 minutes from DPS and 19 minutes to Samruddhi Mahamarg. Starting at 54.5 lakhs with December 2027 possession. Book your weekend site visit with your family today!",
     },
     whatsappTemplates: [
       {

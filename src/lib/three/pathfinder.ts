@@ -365,3 +365,24 @@ export function buildAutoTourPath(
     evaluateLookAt,
   };
 }
+
+/**
+ * Computes a collision-free multi-waypoint path between ANY two world points
+ * (used in Walkthrough mode so room jumps & mini-map clicks glide cleanly through doorways
+ * instead of clipping through walls!).
+ */
+export function findWalkPath(
+  plan: PlanGeometry,
+  obstacles: ObstacleBox[],
+  startX: number,
+  startZ: number,
+  targetX: number,
+  targetZ: number
+): THREE.Vector3[] {
+  const grid = buildOccupancyGrid(plan, obstacles);
+  const startCell = findNearestWalkable(grid, startX, startZ);
+  const endCell = findNearestWalkable(grid, targetX, targetZ);
+  const raw = runAStar(grid, startCell, endCell);
+  const smooth = smoothWaypoints(grid, raw);
+  return smooth.map(([x, z]) => new THREE.Vector3(x, EYE_LEVEL_Y, z));
+}

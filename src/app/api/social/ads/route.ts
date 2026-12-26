@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     const angleIndices = (
       body.angleIndices?.length
         ? body.angleIndices
-        : Array.from({ length: Math.min(3, totalAngles) }, (_, i) => i)
+        : Array.from({ length: Math.min(5, totalAngles) }, (_, i) => i)
     ).filter((i) => i >= 0 && i < totalAngles);
 
     const bhkSummary =
